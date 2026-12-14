@@ -1,0 +1,2963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#7c6eff">
+<meta name="description" content="NexSearch — Smart search engine working online with live web results and offline with your personal TF-IDF document index.">
+<title>NexSearch — Online &amp; Offline Search Engine</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+:root {
+  --bg:    #0a0a12;
+  --card:  #12121e;
+  --card2: #18182a;
+  --line:  rgba(255,255,255,0.08);
+  --line2: rgba(255,255,255,0.14);
+  --acc:   #7c6eff;
+  --acc2:  #a89cff;
+  --grn:   #00e5b0;
+  --amb:   #f59e0b;
+  --txt:   #eeeeff;
+  --txt2:  #9898bb;
+  --txt3:  #666680;
+  --rad:   14px;
+  --rad2:  8px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: var(--bg); color: var(--txt);
+  min-height: 100vh; line-height: 1.6; overflow-x: hidden;
+}
+body::before {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(ellipse 60% 40% at 10% 0%, rgba(124,110,255,.13) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 35% at 90% 100%, rgba(0,229,176,.08) 0%, transparent 60%);
+}
+button { cursor: pointer; font-family: inherit; }
+input, textarea, select { font-family: inherit; }
+a { color: var(--acc2); }
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 9px; }
+
+/* ── HEADER ── */
+#hdr {
+  position: sticky; top: 0; z-index: 100;
+  display: flex; align-items: center; gap: 14px;
+  padding: 0 20px; height: 66px;
+  background: rgba(10,10,18,0.88);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--line);
+}
+.logo {
+  display: flex; align-items: center; gap: 8px;
+  font-weight: 800; font-size: 1.1rem; flex-shrink: 0;
+  background: linear-gradient(130deg, var(--acc2), var(--grn));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text; cursor: pointer; border: none; background-color: transparent;
+}
+.logo-ic { font-size: 1.35rem; -webkit-text-fill-color: initial; animation: float 3s ease-in-out infinite; }
+@keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)} }
+
+#sbar {
+  flex: 1; display: flex; align-items: center;
+  background: var(--card2); border: 1.5px solid var(--line2);
+  border-radius: 999px;
+  transition: border-color .2s, box-shadow .2s;
+  position: relative;
+}
+#sbar:focus-within {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 3px rgba(124,110,255,.2);
+}
+#sbar .s-ic { padding: 0 4px 0 16px; font-size: 1rem; flex-shrink: 0; pointer-events: none; }
+#q {
+  flex: 1; border: none; background: transparent;
+  color: var(--txt); font-size: .94rem; padding: 11px 6px;
+  outline: none; min-width: 0;
+}
+#q::placeholder { color: var(--txt3); }
+#q::-webkit-search-cancel-button { -webkit-appearance: none; }
+#spin { display: none; padding: 0 10px; align-items: center; }
+.spin-ic {
+  width: 18px; height: 18px;
+  border: 2.5px solid rgba(124,110,255,.2);
+  border-top-color: var(--acc);
+  border-radius: 50%; animation: rot .65s linear infinite;
+}
+@keyframes rot { to { transform: rotate(360deg); } }
+#sbtn {
+  margin: 4px; padding: 8px 20px; border: none; border-radius: 999px;
+  background: linear-gradient(130deg, var(--acc), var(--grn));
+  color: #fff; font-weight: 600; font-size: .84rem;
+  transition: opacity .2s, transform .15s; white-space: nowrap;
+}
+#sbtn:hover { opacity: .88; transform: scale(1.03); }
+#sbtn:active { transform: scale(.96); }
+
+/* Autocomplete */
+#ac {
+  display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0;
+  background: var(--card2); border: 1px solid var(--line2);
+  border-radius: var(--rad); overflow: hidden; z-index: 400;
+  box-shadow: 0 8px 32px rgba(0,0,0,.55);
+}
+.ac-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 16px; cursor: pointer; font-size: .88rem;
+  transition: background .12s;
+}
+.ac-row:hover, .ac-row.sel { background: rgba(124,110,255,.15); }
+.ac-ic { color: var(--txt3); font-size: .82rem; flex-shrink: 0; }
+.ac-tag {
+  margin-left: auto; font-size: .68rem; color: var(--txt3);
+  background: var(--card); border: 1px solid var(--line);
+  padding: 1px 7px; border-radius: 99px;
+}
+
+/* Status button */
+#net {
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 12px; border-radius: 999px; border: 1px solid;
+  font-size: .74rem; font-weight: 600; flex-shrink: 0;
+  transition: all .25s; background: transparent;
+}
+#net:hover { transform: translateY(-1px); }
+#net.on  { background: rgba(0,229,176,.08); border-color: rgba(0,229,176,.28); color: var(--grn); }
+#net.off { background: rgba(245,158,11,.10); border-color: rgba(245,158,11,.30); color: var(--amb); }
+.net-dot { width: 7px; height: 7px; border-radius: 50%; animation: blink 2.2s ease-in-out infinite; }
+#net.on  .net-dot { background: var(--grn); }
+#net.off .net-dot { background: var(--amb); }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+/* ── TABS ── */
+#tabs {
+  position: sticky; top: 66px; z-index: 90;
+  display: flex; gap: 2px; padding: 0 20px;
+  background: rgba(10,10,18,.92); backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line); overflow-x: auto;
+}
+.tab {
+  padding: 11px 18px; border: none; background: transparent;
+  color: var(--txt3); font-size: .85rem; font-weight: 500;
+  border-bottom: 2.5px solid transparent; white-space: nowrap;
+  transition: color .2s; position: relative; bottom: -1px;
+  display: flex; align-items: center; gap: 6px;
+}
+.tab:hover { color: var(--txt2); }
+.tab.on { color: var(--acc2); border-bottom-color: var(--acc); }
+.badge {
+  background: var(--acc); color: #fff; font-size: .68rem; font-weight: 700;
+  padding: 1px 6px; border-radius: 99px; min-width: 18px; text-align: center;
+}
+
+/* ── PANELS ── */
+#wrap { max-width: 860px; margin: 0 auto; padding: 28px 20px 72px; position: relative; z-index: 1; }
+.panel { display: none; }
+.panel.on { display: block; animation: fadeUp .22s ease; }
+@keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+
+/* ── HERO ── */
+#hero { text-align: center; padding: 40px 0 20px; }
+.hero-em { font-size: 3.4rem; display: block; margin-bottom: 12px; animation: float 3s ease-in-out infinite; }
+#hero h1 {
+  font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 800; margin-bottom: 12px;
+  background: linear-gradient(135deg, #fff 0%, var(--acc2) 55%, var(--grn) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  line-height: 1.2;
+}
+#hero p { color: var(--txt2); font-size: 1rem; max-width: 520px; margin: 0 auto 24px; }
+.feature-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 20px; }
+.feat {
+  padding: 6px 14px; border-radius: 999px; font-size: .78rem; font-weight: 500;
+  background: var(--card2); border: 1px solid var(--line2); color: var(--txt2);
+}
+.hero-idx {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 14px; border-radius: 999px; font-size: .78rem;
+  background: rgba(0,229,176,.07); border: 1px solid rgba(0,229,176,.22); color: var(--grn);
+  margin-bottom: 26px;
+}
+.sug-title { font-size: .78rem; color: var(--txt3); margin-bottom: 10px; }
+.sugs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.sug {
+  padding: 7px 15px; border-radius: 999px; font-size: .82rem; font-weight: 500;
+  background: var(--card2); border: 1.5px solid var(--line); color: var(--txt2);
+  transition: all .17s;
+}
+.sug:hover { border-color: var(--acc); color: var(--txt); transform: translateY(-1px); }
+
+/* ── RESULTS ── */
+#res-area { display: none; }
+.fbar { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+.fbtn {
+  padding: 5px 14px; border-radius: 999px; border: 1.5px solid var(--line);
+  background: transparent; color: var(--txt3); font-size: .78rem; font-weight: 500;
+  transition: all .17s;
+}
+.fbtn:hover { border-color: var(--acc); color: var(--txt2); }
+.fbtn.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+
+#ia-box {
+  display: none;
+  background: linear-gradient(135deg, rgba(124,110,255,.12), rgba(0,229,176,.07));
+  border: 1px solid rgba(124,110,255,.25);
+  border-radius: var(--rad); padding: 18px 20px; margin-bottom: 18px;
+  gap: 16px; align-items: flex-start;
+}
+#ia-box.show { display: flex; }
+.ia-body { flex: 1; min-width: 0; }
+.ia-top { font-size: .72rem; color: var(--acc2); font-weight: 700; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 6px; }
+#ia-box h3 { font-size: 1.08rem; font-weight: 700; margin-bottom: 6px; }
+#ia-box p { color: var(--txt2); font-size: .88rem; line-height: 1.65; }
+#ia-img { width: 82px; height: 82px; border-radius: 10px; object-fit: cover; flex-shrink: 0; display: none; border: 1px solid var(--line2); }
+.ia-actions { display: flex; gap: 12px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.ia-actions a, .ia-actions button { font-size: .8rem; background: none; border: none; color: var(--acc2); padding: 0; text-decoration: underline; }
+
+#res-hdr { display: none; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
+#res-hdr.show { display: flex; }
+#res-cnt { font-size: .82rem; color: var(--txt3); }
+#res-src { font-size: .75rem; color: var(--txt2); background: var(--card2); border: 1px solid var(--line); padding: 3px 10px; border-radius: 999px; }
+
+#res-list { display: flex; flex-direction: column; gap: 9px; }
+.rcard {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--rad); padding: 16px 18px; cursor: pointer;
+  transition: border-color .18s, transform .15s, box-shadow .18s;
+  animation: fadeUp .24s ease both;
+}
+.rcard:hover { border-color: var(--acc); transform: translateY(-2px); box-shadow: 0 6px 28px rgba(124,110,255,.14); }
+.rcard:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.rmeta { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; flex-wrap: wrap; }
+.rfav { width: 18px; height: 18px; border-radius: 3px; overflow: hidden; flex-shrink: 0; font-size: .82rem; display: flex; align-items: center; justify-content: center; }
+.rfav img { width: 100%; height: 100%; object-fit: contain; }
+.rdom { font-size: .74rem; color: var(--txt3); flex: 1; min-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rtag { font-size: .68rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; flex-shrink: 0; }
+.rtag.web   { background: rgba(0,229,176,.1); color: var(--grn); border: 1px solid rgba(0,229,176,.2); }
+.rtag.news  { background: rgba(56,189,248,.12); color: #38bdf8; border: 1px solid rgba(56,189,248,.25); }
+.rtag.loc   { background: rgba(124,110,255,.1); color: var(--acc2); border: 1px solid rgba(124,110,255,.2); }
+.rtag.cache { background: rgba(245,158,11,.1); color: var(--amb); border: 1px solid rgba(245,158,11,.22); }
+.r-time { font-size: .71rem; color: var(--grn); font-weight: 500; flex-shrink: 0; }
+.r-act {
+  font-size: .71rem; font-weight: 600; padding: 2px 9px; border-radius: 99px;
+  border: 1px solid var(--line2); background: var(--card2); color: var(--txt2);
+  transition: all .15s;
+}
+.r-act:hover { border-color: var(--acc); color: var(--txt); }
+.r-act.saved { border-color: rgba(0,229,176,.35); color: var(--grn); background: rgba(0,229,176,.08); }
+.rtitle { font-size: .96rem; font-weight: 600; margin-bottom: 6px; line-height: 1.4; }
+.rtitle mark { background: rgba(124,110,255,.24); color: var(--acc2); border-radius: 3px; padding: 0 2px; }
+.rsnip { font-size: .84rem; color: var(--txt2); line-height: 1.6; }
+.rsnip em, .rsnip mark { background: rgba(124,110,255,.18); color: var(--acc2); font-style: normal; font-weight: 500; border-radius: 3px; padding: 0 2px; }
+
+.empty { text-align: center; padding: 54px 20px; color: var(--txt3); }
+.empty-ic { font-size: 2.6rem; margin-bottom: 14px; }
+.empty h3 { font-size: 1.08rem; font-weight: 600; color: var(--txt2); margin-bottom: 7px; }
+.empty p { font-size: .88rem; max-width: 390px; margin: 0 auto; }
+
+/* ── INDEX ── */
+.itbar { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 14px; align-items: center; }
+.ifilter-row { display: flex; gap: 10px; margin-bottom: 18px; align-items: center; flex-wrap: wrap; }
+#doc-filter { flex: 1; min-width: 220px; }
+.drop-zone {
+  border: 1.5px dashed var(--line2); border-radius: var(--rad);
+  padding: 12px 16px; margin-bottom: 18px; text-align: center;
+  font-size: .8rem; color: var(--txt3); transition: all .2s;
+}
+.drop-zone.drag { border-color: var(--grn); background: rgba(0,229,176,.07); color: var(--grn); }
+#prog { display: none; margin-bottom: 16px; }
+.prog-bg { height: 5px; background: var(--card2); border-radius: 99px; overflow: hidden; }
+#prog-fill { height: 100%; background: linear-gradient(90deg, var(--acc), var(--grn)); border-radius: 99px; width: 0; transition: width .3s; }
+#prog-lbl { font-size: .75rem; color: var(--txt3); margin-top: 5px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit,minmax(110px,1fr)); gap: 12px; margin-bottom: 20px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--rad); padding: 14px; text-align: center; }
+.sv { font-size: 1.45rem; font-weight: 800; color: var(--acc2); }
+.sl { font-size: .7rem; color: var(--txt3); margin-top: 3px; text-transform: uppercase; letter-spacing: .05em; }
+#doc-list { display: flex; flex-direction: column; gap: 9px; }
+.doc {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--rad); padding: 14px 16px;
+  display: flex; align-items: flex-start; gap: 12px;
+  animation: fadeUp .2s ease both;
+}
+.doc-ic { font-size: 1.3rem; flex-shrink: 0; margin-top: 2px; }
+.doc-info { flex: 1; min-width: 0; }
+.doc-title { font-size: .92rem; font-weight: 600; margin-bottom: 3px; }
+.doc-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: .72rem; color: var(--txt3); margin-bottom: 5px; }
+.doc-prev { font-size: .8rem; color: var(--txt2); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.doc-acts { display: flex; gap: 5px; flex-shrink: 0; }
+
+/* ── SETTINGS ── */
+.ssec { margin-bottom: 24px; }
+.ssec-title { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--txt3); margin-bottom: 10px; }
+.scard { background: var(--card); border: 1px solid var(--line); border-radius: var(--rad); overflow: hidden; }
+.srow { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--line); transition: background .12s; }
+.srow:last-child { border-bottom: none; }
+.srow:hover { background: var(--card2); }
+.si h4 { font-size: .88rem; font-weight: 600; margin-bottom: 2px; }
+.si p { font-size: .78rem; color: var(--txt3); }
+kbd { background: var(--card2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font-size: .78rem; }
+.sbadge { font-size: .7rem; font-weight: 700; padding: 3px 9px; border-radius: 99px; flex-shrink: 0; }
+.sb-w { background: rgba(0,229,176,.1); color: var(--grn); border: 1px solid rgba(0,229,176,.2); }
+.sb-l { background: rgba(124,110,255,.1); color: var(--acc2); border: 1px solid rgba(124,110,255,.2); }
+
+/* Toggle */
+.tgl { position: relative; display: inline-block; flex-shrink: 0; }
+.tgl input { opacity: 0; width: 0; height: 0; position: absolute; }
+.tgl-t {
+  display: block; width: 42px; height: 23px;
+  background: var(--card2); border: 1.5px solid var(--line2);
+  border-radius: 999px; cursor: pointer;
+  transition: background .22s, border-color .22s; position: relative;
+}
+.tgl-t::after {
+  content: ''; position: absolute; left: 3px; top: 50%; transform: translateY(-50%);
+  width: 15px; height: 15px; background: #fff; border-radius: 50%;
+  transition: transform .22s; box-shadow: 0 1px 4px rgba(0,0,0,.35);
+}
+.tgl input:checked + .tgl-t { background: var(--acc); border-color: var(--acc); }
+.tgl input:checked + .tgl-t::after { transform: translateY(-50%) translateX(19px); }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 16px; border-radius: var(--rad2); font-size: .82rem;
+  font-weight: 600; border: none; transition: all .17s; white-space: nowrap;
+}
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.bp { background: linear-gradient(130deg, var(--acc), var(--acc2)); color: #fff; }
+.bp:hover:not(:disabled) { opacity: .87; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(124,110,255,.3); }
+.bs { background: var(--card2); border: 1px solid var(--line2); color: var(--txt2); }
+.bs:hover:not(:disabled) { border-color: var(--acc); color: var(--txt); }
+.bd { background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.18); color: #ef4444; }
+.bd:hover:not(:disabled) { background: rgba(239,68,68,.18); }
+.ib { background: transparent; border: 1px solid var(--line); border-radius: var(--rad2); padding: 5px 9px; font-size: .82rem; color: var(--txt3); transition: all .17s; }
+.ib:hover { border-color: var(--acc); color: var(--txt); }
+.ib.del:hover { border-color: #ef4444; color: #ef4444; }
+
+/* Modals */
+.modal-wrap {
+  position: fixed; inset: 0; z-index: 500;
+  background: rgba(0,0,0,.74); backdrop-filter: blur(6px);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.modal-wrap.on { opacity: 1; pointer-events: auto; }
+.modal-box {
+  background: var(--card2); border: 1px solid var(--line2);
+  border-radius: 20px; width: min(560px, calc(100vw - 28px));
+  max-height: 88vh; overflow-y: auto;
+  box-shadow: 0 8px 48px rgba(0,0,0,.6);
+  transform: scale(.95); transition: transform .2s;
+}
+.modal-wrap.on .modal-box { transform: scale(1); }
+.reader-box { width: min(720px, calc(100vw - 28px)); }
+.mhdr { display: flex; align-items: center; justify-content: space-between; padding: 20px 22px 12px; gap: 12px; }
+.mhdr h2 { font-size: 1.05rem; font-weight: 700; }
+.mcls { background: transparent; border: none; color: var(--txt3); font-size: 1.1rem; padding: 4px 8px; border-radius: var(--rad2); transition: color .17s; }
+.mcls:hover { color: var(--txt); background: var(--card); }
+.mtabs { display: flex; gap: 2px; padding: 6px 22px 0; border-bottom: 1px solid var(--line); }
+.mtab { padding: 7px 16px; border: none; background: transparent; color: var(--txt3); font-size: .84rem; font-weight: 500; border-bottom: 2px solid transparent; position: relative; bottom: -1px; border-radius: var(--rad2) var(--rad2) 0 0; transition: all .17s; }
+.mtab:hover { color: var(--txt2); }
+.mtab.on { color: var(--acc2); border-bottom-color: var(--acc); }
+.mform { padding: 18px 22px; display: none; }
+.mform.on { display: block; }
+.fg { margin-bottom: 14px; }
+.fl { display: block; font-size: .83rem; font-weight: 600; margin-bottom: 6px; }
+.fi {
+  width: 100%; padding: 9px 13px;
+  background: var(--card); border: 1.5px solid var(--line2);
+  border-radius: var(--rad2); color: var(--txt); font-size: .88rem;
+  outline: none; transition: border-color .2s, box-shadow .2s;
+}
+.fi:focus { border-color: var(--acc); box-shadow: 0 0 0 3px rgba(124,110,255,.2); }
+textarea.fi { min-height: 110px; resize: vertical; }
+.fh { font-size: .75rem; color: var(--txt3); margin-top: 4px; }
+.fa { display: flex; gap: 8px; justify-content: flex-end; padding-top: 4px; }
+.reader-meta { padding: 0 22px 12px; font-size: .78rem; color: var(--txt3); border-bottom: 1px solid var(--line); display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.reader-body { padding: 18px 22px 24px; font-size: .92rem; line-height: 1.75; color: var(--txt2); white-space: pre-wrap; word-break: break-word; }
+.reader-body mark { background: rgba(124,110,255,.25); color: var(--acc2); border-radius: 3px; padding: 0 3px; }
+
+/* Toast */
+#toasts {
+  position: fixed; bottom: 20px; right: 20px; z-index: 900;
+  display: flex; flex-direction: column; gap: 9px;
+  pointer-events: none; max-width: 350px;
+}
+.toast {
+  display: flex; align-items: flex-start; gap: 9px;
+  background: var(--card2); border: 1px solid var(--line2);
+  border-radius: var(--rad); padding: 11px 15px;
+  box-shadow: 0 8px 32px rgba(0,0,0,.5);
+  font-size: .85rem; animation: tin .25s ease; pointer-events: auto;
+}
+@keyframes tin { from { opacity:0; transform:translateX(16px); } to { opacity:1; transform:none; } }
+.toast.out { animation: tout .22s ease forwards; }
+@keyframes tout { to { opacity:0; transform:translateX(16px); } }
+.t-ic { font-size: 1rem; flex-shrink: 0; }
+.toast.ok  { border-color: rgba(0,229,176,.3); }
+.toast.er  { border-color: rgba(239,68,68,.3); }
+.toast.inf { border-color: rgba(124,110,255,.3); }
+
+@media(max-width:600px){
+  #hdr { padding: 0 12px; gap: 8px; }
+  .logo span:last-child { display: none; }
+  #sbtn { padding: 8px 14px; }
+  #net { padding: 4px 9px; font-size: .72rem; }
+  #tabs { padding: 0 12px; }
+  #wrap { padding: 16px 12px 56px; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  #toasts { right: 10px; bottom: 12px; max-width: calc(100vw - 20px); }
+  #ia-box.show { flex-direction: column; }
+}
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header id="hdr">
+  <button class="logo" id="logo-btn" type="button" aria-label="NexSearch Home">
+    <span class="logo-ic">⚡</span>
+    <span>NexSearch</span>
+  </button>
+
+  <div id="sbar" role="search">
+    <span class="s-ic">🔍</span>
+    <input id="q" type="search" placeholder="Search web, local docs, or math (press / to focus)"
+      autocomplete="off" spellcheck="false" aria-label="Search query">
+    <div id="spin"><div class="spin-ic"></div></div>
+    <button id="sbtn" type="button">Search</button>
+    <div id="ac" role="listbox" aria-label="Search suggestions"></div>
+  </div>
+
+  <button id="net" class="on" type="button" title="Click to switch between Online and Offline mode">
+    <span class="net-dot"></span>
+    <span id="net-txt">Online</span>
+  </button>
+</header>
+
+<!-- ── TABS ── -->
+<nav id="tabs" role="tablist">
+  <button class="tab on" data-tab="search" role="tab">🔎 Search</button>
+  <button class="tab" data-tab="index" role="tab">📂 My Index <span class="badge" id="idx-cnt">0</span></button>
+  <button class="tab" data-tab="settings" role="tab">⚙️ Settings</button>
+</nav>
+
+<!-- ── CONTENT ── -->
+<div id="wrap">
+
+  <!-- Search panel -->
+  <div class="panel on" id="p-search">
+    <div id="hero">
+      <span class="hero-em">⚡</span>
+      <h1>Search Without Limits</h1>
+      <p>Live web results when online · Built-in TF-IDF knowledge index &amp; cached search when offline.</p>
+      <div class="feature-row">
+        <span class="feat">🌐 Wikipedia + Tech Web</span>
+        <span class="feat">📴 100% Offline PWA</span>
+        <span class="feat">🧠 BM25-TF-IDF Ranking</span>
+        <span class="feat">🧮 Offline Calculator</span>
+        <span class="feat">📌 Save Web Pages Offline</span>
+      </div>
+      <div class="hero-idx" id="hero-idx">📚 Ready offline</div>
+      <div class="sug-title">Try searching live real-time or offline:</div>
+      <div class="sugs">
+        <button class="sug" data-q="latest AI news">📰 Latest AI News</button>
+        <button class="sug" data-q="weather in London">🌤️ Weather in London</button>
+        <button class="sug" data-q="bitcoin price">₿ Bitcoin Price</button>
+        <button class="sug" data-q="100 usd to pkr">💱 100 USD to PKR</button>
+        <button class="sug" data-q="coffee">☕ Coffee (Offline)</button>
+        <button class="sug" data-q="25 * 48 + sqrt(144)">🧮 25 * 48 + sqrt(144)</button>
+      </div>
+    </div>
+
+    <div id="res-area">
+      <div class="fbar" id="fbar">
+        <button class="fbtn on" data-f="all">All</button>
+        <button class="fbtn" data-f="news">📰 Live News</button>
+        <button class="fbtn" data-f="web">🌐 Web</button>
+        <button class="fbtn" data-f="loc">📂 Local</button>
+        <button class="fbtn" data-f="cache">💾 Cached</button>
+      </div>
+      <div id="ia-box">
+        <div class="ia-body">
+          <div class="ia-top" id="ia-top">✨ Quick Answer</div>
+          <h3 id="ia-title"></h3>
+          <p id="ia-text"></p>
+          <div class="ia-actions">
+            <a id="ia-link" href="#" target="_blank" rel="noopener">Read on Wikipedia →</a>
+            <button id="ia-read" type="button" style="display:none">📖 Open Offline Reader</button>
+          </div>
+        </div>
+        <img id="ia-img" alt="">
+      </div>
+      <div id="res-hdr">
+        <span id="res-cnt"></span>
+        <span id="res-src"></span>
+      </div>
+      <div id="res-list" role="list"></div>
+    </div>
+  </div>
+
+  <!-- Index panel -->
+  <div class="panel" id="p-index">
+    <div class="itbar">
+      <button class="btn bp" id="add-btn">➕ Add Document</button>
+      <button class="btn bs" id="pack-btn">🌐 Download Topic Pack</button>
+      <button class="btn bs" id="samples-btn">📦 Load Full Dataset</button>
+      <button class="btn bs" id="export-btn">📤 Export JSON</button>
+      <button class="btn bs" id="import-btn">📥 Import Files</button>
+      <button class="btn bd" id="clear-btn" style="margin-left:auto">🗑️ Clear All</button>
+    </div>
+
+    <div class="ifilter-row">
+      <input class="fi" id="doc-filter" type="search" placeholder="🔍 Filter your indexed documents by title, tags, or content…">
+      <select class="fi" id="cat-filter" style="width:auto;min-width:150px">
+        <option value="all">All Categories</option>
+      </select>
+    </div>
+
+    <div class="drop-zone" id="drop-zone">
+      📄 Drag &amp; drop <strong>.txt</strong>, <strong>.md</strong>, <strong>.html</strong>, or <strong>.json</strong> files here to index them for offline search
+    </div>
+
+    <div id="prog">
+      <div class="prog-bg"><div id="prog-fill"></div></div>
+      <div id="prog-lbl"></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="sv" id="s-docs">0</div><div class="sl">Documents</div></div>
+      <div class="stat"><div class="sv" id="s-terms">0</div><div class="sl">Unique Terms</div></div>
+      <div class="stat"><div class="sv" id="s-words">0</div><div class="sl">Total Words</div></div>
+      <div class="stat"><div class="sv" id="s-last" style="font-size:1rem">—</div><div class="sl">Last Added</div></div>
+    </div>
+
+    <div id="doc-list" role="list"></div>
+  </div>
+
+  <!-- Settings panel -->
+  <div class="panel" id="p-settings">
+    <div class="ssec">
+      <div class="ssec-title">Search Behavior</div>
+      <div class="scard">
+        <div class="srow">
+          <div class="si"><h4>Prefer Offline</h4><p>Always search local index &amp; cache even when online</p></div>
+          <label class="tgl"><input type="checkbox" id="set-offline"><span class="tgl-t"></span></label>
+        </div>
+        <div class="srow">
+          <div class="si"><h4>Include Tech Web (Hacker News)</h4><p>Combine broader web links alongside Wikipedia when online</p></div>
+          <label class="tgl"><input type="checkbox" id="set-hn" checked><span class="tgl-t"></span></label>
+        </div>
+        <div class="srow">
+          <div class="si"><h4>Highlight Terms</h4><p>Highlight matching query words in results and reader</p></div>
+          <label class="tgl"><input type="checkbox" id="set-hl" checked><span class="tgl-t"></span></label>
+        </div>
+        <div class="srow">
+          <div class="si"><h4>Autocomplete</h4><p>Live Wikipedia + local index suggestions while typing</p></div>
+          <label class="tgl"><input type="checkbox" id="set-ac" checked><span class="tgl-t"></span></label>
+        </div>
+        <div class="srow">
+          <div class="si"><h4>Max Results</h4><p>Maximum results returned per search</p></div>
+          <select id="set-max" class="fi" style="width:auto;padding:5px 12px">
+            <option value="5">5</option>
+            <option value="10" selected>10</option>
+            <option value="15">15</option>
+            <option value="20">20</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="ssec">
+      <div class="ssec-title">Offline &amp; Cache Management</div>
+      <div class="scard">
+        <div class="srow">
+          <div class="si"><h4>PWA App Shell Cache</h4><p id="sw-status">Checking Service Worker status…</p></div>
+          <button class="btn bs" id="sw-recache" type="button">🔄 Re-cache App</button>
+        </div>
+        <div class="srow">
+          <div class="si"><h4>Cached Online Searches</h4><p id="wc-status">Recent online queries saved for offline fallback</p></div>
+          <button class="btn bd" id="clear-webcache" type="button">🗑️ Clear Web Cache</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ssec">
+      <div class="ssec-title">About NexSearch</div>
+      <div class="scard">
+        <div class="srow">
+          <div class="si"><h4>Online Real-Time Engines</h4><p>Google News RSS · Open-Meteo Weather · Open ER-API FX · CoinGecko · Wikipedia · HN · StackOverflow · DDG</p></div>
+          <span class="sbadge sb-w">Live · No Key</span>
+        </div>
+        <div class="srow">
+          <div class="si"><h4>Offline Engine</h4><p>Weighted Title/Body TF-IDF · Stemmer · IndexedDB · Safe Math Parser</p></div>
+          <span class="sbadge sb-l">100% Local</span>
+        </div>
+        <div class="srow">
+          <div class="si"><h4>Keyboard</h4><p><kbd>/</kbd> focus search · <kbd>↑</kbd><kbd>↓</kbd> navigate suggestions · <kbd>Esc</kbd> close/clear</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── ADD DOCUMENT MODAL ── -->
+<div id="modal-wrap" class="modal-wrap" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
+  <div id="modal" class="modal-box">
+    <div class="mhdr">
+      <h2 id="add-modal-title">Add Document to Index</h2>
+      <button class="mcls" id="modal-cls" aria-label="Close">✕</button>
+    </div>
+    <div class="mtabs">
+      <button class="mtab on" data-mt="url">🌐 From URL</button>
+      <button class="mtab" data-mt="txt">📄 Paste Text</button>
+      <button class="mtab" data-mt="pack">📦 Topic Pack</button>
+    </div>
+    <div class="mform on" id="mf-url">
+      <div class="fg">
+        <label class="fl" for="in-url">Page URL</label>
+        <input class="fi" type="url" id="in-url" placeholder="https://en.wikipedia.org/wiki/Python_(programming_language)" required>
+        <div class="fh">Fetches Wikipedia directly via API or web pages via CORS proxy for offline search.</div>
+      </div>
+      <div class="fg">
+        <label class="fl" for="in-url-t">Custom Title <span style="font-weight:400;color:var(--txt3)">(optional)</span></label>
+        <input class="fi" type="text" id="in-url-t" placeholder="Leave blank to auto-detect">
+      </div>
+      <div class="fa">
+        <button class="btn bs" id="url-cancel" type="button">Cancel</button>
+        <button class="btn bp" id="url-add" type="button">➕ Add to Index</button>
+      </div>
+    </div>
+    <div class="mform" id="mf-txt">
+      <div class="fg">
+        <label class="fl" for="in-txt-t">Document Title</label>
+        <input class="fi" type="text" id="in-txt-t" placeholder="e.g. My Research Notes">
+      </div>
+      <div class="fg">
+        <label class="fl" for="in-txt-u">Source URL <span style="font-weight:400;color:var(--txt3)">(optional)</span></label>
+        <input class="fi" type="url" id="in-txt-u" placeholder="https://example.com">
+      </div>
+      <div class="fg">
+        <label class="fl" for="in-txt-b">Content</label>
+        <textarea class="fi" id="in-txt-b" placeholder="Paste any text to search offline…"></textarea>
+        <div class="fh">Minimum 10 characters. Stored locally in your browser's IndexedDB.</div>
+      </div>
+      <div class="fa">
+        <button class="btn bs" id="txt-cancel" type="button">Cancel</button>
+        <button class="btn bp" id="txt-add" type="button">➕ Add to Index</button>
+      </div>
+    </div>
+    <div class="mform" id="mf-pack">
+      <div class="fg">
+        <label class="fl">Quick Offline Packs (Downloads from Wikipedia when Online)</label>
+        <div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:4px">
+          <button class="btn bs pack-preset" type="button" data-cat="Geography" data-topics="Germany,Italy,Spain,Egypt,Mexico,Indonesia,Nigeria,Argentina,Switzerland,Singapore,Greece,Thailand,Vietnam,Netherlands,Sweden">🌍 15 More Countries</button>
+          <button class="btn bs pack-preset" type="button" data-cat="Science" data-topics="Periodic table,Thermodynamics,Optics,Magnetism,Relativity,Evolution,Cells,Genetics,Telescope,Exoplanet,Asteroid,Aurora,Plate tectonics,Magnet,Laser">🔬 15 Science Deep-Dives</button>
+          <button class="btn bs pack-preset" type="button" data-cat="Technology" data-topics="React (software),TypeScript,Docker (software),Kubernetes,PostgreSQL,Redis,GraphQL,WebAssembly,Rust (programming language),Go (programming language),C (programming language),HTTP/2,SSH,Nginx,TensorFlow">💻 15 Tech &amp; Dev</button>
+          <button class="btn bs pack-preset" type="button" data-cat="Everyday" data-topics="Photography,Cinema,Jazz,Guitar,Piano,Pasta,Sushi,Yoga,Gardening,Origami,Astronomy,Swimming,Cycling,Hiking,Architecture">🎨 15 Everyday &amp; Hobbies</button>
+        </div>
+      </div>
+      <div class="fg">
+        <label class="fl" for="in-pack-topics">Or Enter Any Topics (comma-separated)</label>
+        <textarea class="fi" id="in-pack-topics" placeholder="e.g. Nikola Tesla, Milky Way, Biryani, Lionel Messi, Eiffel Tower, TypeScript"></textarea>
+        <div class="fh">Fetches full Wikipedia articles in bulk and saves them permanently to your offline search index.</div>
+      </div>
+      <div class="fa">
+        <button class="btn bs" id="pack-cancel" type="button">Cancel</button>
+        <button class="btn bp" id="pack-add" type="button">⬇️ Download &amp; Index</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── OFFLINE READER MODAL ── -->
+<div id="reader-wrap" class="modal-wrap" role="dialog" aria-modal="true" aria-labelledby="reader-title">
+  <div class="modal-box reader-box">
+    <div class="mhdr">
+      <h2 id="reader-title">Document</h2>
+      <button class="mcls" id="reader-cls" aria-label="Close">✕</button>
+    </div>
+    <div class="reader-meta">
+      <span id="reader-meta"></span>
+      <a id="reader-url" href="#" target="_blank" rel="noopener" style="display:none">Open original URL ↗</a>
+    </div>
+    <div class="reader-body" id="reader-body"></div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<input type="file" id="imp-file" accept=".json,.txt,.md,.html,.htm,.csv" multiple style="display:none">
+
+<script src="./data/offline-dataset.js"></script>
+<script>
+'use strict';
+
+/* ═══════════════════════════════════════════════════
+   GLOBAL STATE
+═══════════════════════════════════════════════════ */
+var DB = null;
+var DB_PROMISE = null;
+var USE_MEM_DB = false;
+var MEM_DOCS = [];
+var MEM_WEBCACHE = {};
+var MEM_NEXT_ID = 1;
+var allResults = [];
+var cachedDocs = [];
+var currentQuery = '';
+var currentFilter = 'all';
+var acTimer = null;
+var acSelected = -1;
+var searchSeq = 0;
+
+var settings = {
+  preferOffline: false,
+  includeHN: true,
+  highlight: true,
+  autocomplete: true,
+  maxResults: 10
+};
+
+/* ═══════════════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════════════ */
+function toast(type, icon, msg, dur) {
+  dur = dur || 3500;
+  var el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.innerHTML = '<span class="t-ic">' + icon + '</span><span>' + escHtml(msg) + '</span>';
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(function () {
+    el.classList.add('out');
+    setTimeout(function () { el.remove(); }, 240);
+  }, dur);
+}
+
+/* ═══════════════════════════════════════════════════
+   SAFE STORAGE & INDEXEDDB (with automatic fallback)
+═══════════════════════════════════════════════════ */
+var MEM_STORE = Object.create(null);
+function lsGet(k, def) {
+  try { var v = localStorage.getItem(k); return v !== null ? v : (k in MEM_STORE ? MEM_STORE[k] : def); }
+  catch (e) { return k in MEM_STORE ? MEM_STORE[k] : def; }
+}
+function lsSet(k, v) {
+  MEM_STORE[k] = String(v);
+  try { localStorage.setItem(k, String(v)); } catch (e) {}
+}
+function lsDel(k) {
+  delete MEM_STORE[k];
+  try { localStorage.removeItem(k); } catch (e) {}
+}
+
+function loadFallbackData() {
+  try {
+    var d = JSON.parse(lsGet('nexs4-fb-docs', '[]'));
+    if (Array.isArray(d)) {
+      MEM_DOCS = d;
+      MEM_NEXT_ID = MEM_DOCS.reduce(function (m, x) { return Math.max(m, Number(x.id) || 0); }, 0) + 1;
+    }
+  } catch (e) { MEM_DOCS = []; }
+  try {
+    var w = JSON.parse(lsGet('nexs4-fb-wc', '{}'));
+    if (w && typeof w === 'object') MEM_WEBCACHE = w;
+  } catch (e) { MEM_WEBCACHE = {}; }
+}
+
+function saveFallbackDocs() {
+  try { lsSet('nexs4-fb-docs', JSON.stringify(MEM_DOCS)); } catch (e) {}
+}
+function saveFallbackWC() {
+  try { lsSet('nexs4-fb-wc', JSON.stringify(MEM_WEBCACHE)); } catch (e) {}
+}
+
+function openDB() {
+  if (DB) return Promise.resolve(DB);
+  if (USE_MEM_DB) return Promise.resolve(null);
+  if (DB_PROMISE) return DB_PROMISE;
+
+  DB_PROMISE = new Promise(function (resolve) {
+    if (typeof indexedDB === 'undefined') {
+      USE_MEM_DB = true; loadFallbackData(); resolve(null); return;
+    }
+    var settled = false;
+    var timer = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      USE_MEM_DB = true;
+      loadFallbackData();
+      resolve(null);
+    }, window.location.protocol === 'file:' ? 450 : 1800);
+
+    try {
+      var req = indexedDB.open('nexsearch-v3', 2);
+      req.onupgradeneeded = function (e) {
+        var db = e.target.result;
+        if (!db.objectStoreNames.contains('docs')) {
+          var store = db.createObjectStore('docs', { keyPath: 'id', autoIncrement: true });
+          store.createIndex('addedAt', 'addedAt', { unique: false });
+        }
+        if (!db.objectStoreNames.contains('webcache')) {
+          var wc = db.createObjectStore('webcache', { keyPath: 'queryKey' });
+          wc.createIndex('cachedAt', 'cachedAt', { unique: false });
+        }
+      };
+      req.onsuccess = function (e) {
+        if (settled) return;
+        settled = true; clearTimeout(timer);
+        DB = e.target.result; resolve(DB);
+      };
+      req.onerror = req.onblocked = function () {
+        if (settled) return;
+        settled = true; clearTimeout(timer);
+        USE_MEM_DB = true; loadFallbackData(); resolve(null);
+      };
+    } catch (err) {
+      if (settled) return;
+      settled = true; clearTimeout(timer);
+      USE_MEM_DB = true; loadFallbackData(); resolve(null);
+    }
+  });
+  return DB_PROMISE;
+}
+
+function dbOp(storeName, mode, fn) {
+  return openDB().then(function (db) {
+    if (!db || USE_MEM_DB) return null;
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction(storeName, mode);
+      var st = tx.objectStore(storeName);
+      var req = fn(st);
+      req.onsuccess = function (e) { resolve(e.target.result); };
+      req.onerror   = function (e) { reject(e.target.error); };
+      tx.onerror    = function (e) { reject(e.target.error); };
+    });
+  });
+}
+
+async function dbGetAll() {
+  await openDB();
+  if (USE_MEM_DB) return MEM_DOCS.slice();
+  return dbOp('docs', 'readonly', function (s) { return s.getAll(); });
+}
+async function dbCount() {
+  await openDB();
+  if (USE_MEM_DB) return MEM_DOCS.length;
+  return dbOp('docs', 'readonly', function (s) { return s.count(); });
+}
+async function dbAdd(doc) {
+  await openDB();
+  if (USE_MEM_DB) {
+    var id = MEM_NEXT_ID++;
+    MEM_DOCS.push(Object.assign({}, doc, { id: id }));
+    saveFallbackDocs();
+    return id;
+  }
+  return dbOp('docs', 'readwrite', function (s) { return s.add(doc); });
+}
+async function dbBulkAdd(records) {
+  if (!records || !records.length) return 0;
+  await openDB();
+  if (USE_MEM_DB) {
+    records.forEach(function (doc) {
+      MEM_DOCS.push(Object.assign({}, doc, { id: MEM_NEXT_ID++ }));
+    });
+    saveFallbackDocs();
+    return records.length;
+  }
+  return openDB().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction('docs', 'readwrite');
+      var st = tx.objectStore('docs');
+      records.forEach(function (r) { st.add(r); });
+      tx.oncomplete = function () { resolve(records.length); };
+      tx.onerror = function (e) { reject(e.target.error); };
+    });
+  });
+}
+async function dbDelete(id) {
+  await openDB();
+  if (USE_MEM_DB) {
+    MEM_DOCS = MEM_DOCS.filter(function (d) { return Number(d.id) !== Number(id); });
+    saveFallbackDocs();
+    return;
+  }
+  return dbOp('docs', 'readwrite', function (s) { return s.delete(Number(id)); });
+}
+async function dbClear() {
+  await openDB();
+  if (USE_MEM_DB) {
+    MEM_DOCS = [];
+    saveFallbackDocs();
+    return;
+  }
+  return dbOp('docs', 'readwrite', function (s) { return s.clear(); });
+}
+
+async function wcGetAll() {
+  await openDB();
+  if (USE_MEM_DB) return Object.keys(MEM_WEBCACHE).map(function (k) { return MEM_WEBCACHE[k]; });
+  return dbOp('webcache', 'readonly', function (s) { return s.getAll(); });
+}
+async function wcPut(entry) {
+  await openDB();
+  if (USE_MEM_DB) {
+    MEM_WEBCACHE[entry.queryKey] = entry;
+    saveFallbackWC();
+    return;
+  }
+  return dbOp('webcache', 'readwrite', function (s) { return s.put(entry); });
+}
+async function wcClear() {
+  await openDB();
+  if (USE_MEM_DB) {
+    MEM_WEBCACHE = {};
+    saveFallbackWC();
+    return;
+  }
+  return dbOp('webcache', 'readwrite', function (s) { return s.clear(); });
+}
+async function wcCount() {
+  await openDB();
+  if (USE_MEM_DB) return Object.keys(MEM_WEBCACHE).length;
+  return dbOp('webcache', 'readonly', function (s) { return s.count(); });
+}
+
+/* ═══════════════════════════════════════════════════
+   TOKENIZER, STEMMER & BM25-INSPIRED TF-IDF ENGINE
+═══════════════════════════════════════════════════ */
+var STOP = new Set([
+  'a','an','the','and','or','but','in','on','at','to','for','of','with',
+  'is','are','was','were','be','been','being','have','has','had','do','does','did',
+  'will','would','could','should','may','might','must','shall','can',
+  'this','that','these','those','it','its','from','by','as','up','if','not',
+  'so','we','he','she','they','you','i','my','your','our','their','his','her',
+  'what','who','whom','how','when','where','which','why','than','then','there',
+  'here','am','go','me','no','us','vs','into','onto','over','under','about'
+]);
+
+function stem(w) {
+  if (w.length <= 3) return w;
+  if (w.endsWith('ization')) return w.slice(0, -5) || w;
+  if (w.endsWith('ing') && w.length > 5)  return w.slice(0, -3);
+  if (w.endsWith('tion') && w.length > 5) return w.slice(0, -3);
+  if (w.endsWith('ness') && w.length > 5) return w.slice(0, -4);
+  if (w.endsWith('ment') && w.length > 5) return w.slice(0, -4);
+  if (w.endsWith('able') && w.length > 5) return w.slice(0, -4);
+  if (w.endsWith('ies') && w.length > 4)  return w.slice(0, -3) + 'y';
+  if (w.endsWith('ied') && w.length > 4)  return w.slice(0, -3) + 'y';
+  if (w.endsWith('ed') && w.length > 4)   return w.slice(0, -2);
+  if (w.endsWith('er') && w.length > 4)   return w.slice(0, -2);
+  if (w.endsWith('ly') && w.length > 4)   return w.slice(0, -2);
+  if (w.endsWith('es') && w.length > 4)   return w.slice(0, -2);
+  if (w.endsWith('s')  && w.length > 3 && !w.endsWith('ss')) return w.slice(0, -1);
+  return w;
+}
+
+function tokenize(text) {
+  if (!text) return [];
+  return text.toLowerCase()
+    .replace(/[^\w\s'-]/g, ' ')
+    .split(/\s+/)
+    .map(function (w) { return w.replace(/[^a-z0-9'-]/g, ''); })
+    .filter(function (w) { return w.length >= 2 && !STOP.has(w); })
+    .map(function (w) { return stem(w); });
+}
+
+function rawWords(text) {
+  if (!text) return [];
+  return text.toLowerCase()
+    .replace(/[^\w\s'-]/g, ' ')
+    .split(/\s+/)
+    .map(function (w) { return w.replace(/[^a-z0-9'-]/g, ''); })
+    .filter(function (w) { return w.length >= 2 && !STOP.has(w); });
+}
+
+function termCounts(tokens) {
+  var m = Object.create(null);
+  for (var i = 0; i < tokens.length; i++) {
+    var t = tokens[i];
+    m[t] = (m[t] || 0) + 1;
+  }
+  return m;
+}
+
+function buildSnippet(content, terms) {
+  if (!content) return '';
+  var lc = content.toLowerCase(), pos = 0;
+  for (var i = 0; i < terms.length; i++) {
+    var idx = lc.indexOf(terms[i].toLowerCase());
+    if (idx !== -1) { pos = Math.max(0, idx - 60); break; }
+  }
+  var slice = content.slice(pos, pos + 230);
+  if (pos > 0) slice = '…' + slice;
+  if (pos + 230 < content.length) slice += '…';
+  return highlight(slice, terms.join(' '), 'em');
+}
+
+function getDomain(url) {
+  try { return new URL(url).hostname; } catch (e) { return url || 'Local'; }
+}
+
+function diceSim(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (a.length < 2 || b.length < 2) return 0;
+  var bg = Object.create(null);
+  for (var i = 0; i < a.length - 1; i++) {
+    var g = a.slice(i, i + 2);
+    bg[g] = (bg[g] || 0) + 1;
+  }
+  var hits = 0;
+  for (var j = 0; j < b.length - 1; j++) {
+    var g2 = b.slice(j, j + 2);
+    if (bg[g2] > 0) { bg[g2]--; hits++; }
+  }
+  return (2 * hits) / ((a.length - 1) + (b.length - 1));
+}
+
+async function offlineSearch(query, limit) {
+  var docs = await dbGetAll();
+  if (!docs.length) return [];
+  var qterms = tokenize(query);
+  var qraw = rawWords(query);
+  var ql = query.toLowerCase().trim();
+
+  if (!qterms.length) {
+    return docs.filter(function (d) {
+      return (d.title + ' ' + (d.tags || '') + ' ' + d.content).toLowerCase().indexOf(ql) !== -1;
+    }).slice(0, limit).map(function (d) {
+      return {
+        title: d.title, url: d.url || '', type: 'loc', category: d.category || '',
+        domain: d.url ? getDomain(d.url) : 'Local Document',
+        snippet: buildSnippet(d.content, [query]),
+        id: d.id, content: d.content, wordCount: d.wordCount, addedAt: d.addedAt, score: 1
+      };
+    });
+  }
+
+  var N = docs.length;
+  var avgLen = docs.reduce(function (a, d) {
+    return a + (d.wordCount || (d.tokens ? d.tokens.length : 50));
+  }, 0) / N || 50;
+
+  var docPreps = docs.map(function (d) {
+    var bToks = (d.tokens && d.tokens.length) ? d.tokens : tokenize(d.content);
+    var tToks = (d.titleTokens && d.titleTokens.length) ? d.titleTokens : tokenize(d.title);
+    var gToks = (d.tagTokens && d.tagTokens.length) ? d.tagTokens : tokenize((d.tags || '') + ' ' + (d.category || ''));
+    return {
+      doc: d,
+      bCounts: termCounts(bToks),
+      tCounts: termCounts(tToks),
+      gCounts: termCounts(gToks),
+      titleWords: rawWords(d.title),
+      tagWords:   rawWords((d.tags || '') + ' ' + (d.category || '')),
+      bLen: bToks.length || 1
+    };
+  });
+
+  var idf = Object.create(null);
+  qterms.forEach(function (t) {
+    var df = docPreps.reduce(function (acc, p) {
+      return acc + ((p.bCounts[t] || p.tCounts[t] || p.gCounts[t]) ? 1 : 0);
+    }, 0);
+    idf[t] = Math.log((N - df + 0.5) / (df + 0.5) + 1);
+  });
+
+  var k1 = 1.4, b = 0.65;
+  var scored = [];
+  docPreps.forEach(function (p) {
+    var score = 0;
+    var matchedTerms = 0;
+    qterms.forEach(function (t) {
+      var tfBody = p.bCounts[t] || 0;
+      var tfTitle = p.tCounts[t] || 0;
+      var tfTag = p.gCounts[t] || 0;
+      if (tfBody || tfTitle || tfTag) matchedTerms++;
+      if (tfBody > 0) {
+        var bm25 = (tfBody * (k1 + 1)) / (tfBody + k1 * (1 - b + b * (p.bLen / avgLen)));
+        score += bm25 * (idf[t] || 1);
+      }
+      if (tfTitle > 0) score += tfTitle * 3.5 * (idf[t] || 1);
+      if (tfTag > 0)   score += tfTag * 2.5 * (idf[t] || 1);
+    });
+
+    if (matchedTerms > 1) score *= (1 + 0.25 * (matchedTerms - 1));
+    var titleLow = (p.doc.title || '').toLowerCase();
+    var tagsLow  = ((p.doc.tags || '') + ' ' + (p.doc.category || '')).toLowerCase();
+    var bodyLow  = (p.doc.content || '').toLowerCase();
+    if (titleLow.indexOf(ql) !== -1) score += 4.5;
+    else if (tagsLow.indexOf(ql) !== -1) score += 2.5;
+    else if (bodyLow.indexOf(ql) !== -1) score += 1.5;
+
+    // Prefix / substring fallback
+    if (score === 0 && ql.length >= 3) {
+      var prefixHits = qraw.filter(function (w) {
+        return titleLow.indexOf(w) !== -1 || tagsLow.indexOf(w) !== -1 || bodyLow.indexOf(w) !== -1;
+      }).length;
+      if (prefixHits > 0) score = 0.35 * prefixHits;
+    }
+
+    // Typo-tolerant Dice bigram similarity fallback on title/tags
+    if (score === 0 && qraw.length) {
+      var bestSim = 0;
+      qraw.forEach(function (qw) {
+        if (qw.length < 3) return;
+        p.titleWords.forEach(function (mw) {
+          var sim = diceSim(qw, mw) * 1.3;
+          if (sim >= 0.72 && sim > bestSim) bestSim = sim;
+        });
+        p.tagWords.forEach(function (mw) {
+          var sim = diceSim(qw, mw);
+          if (sim >= 0.56 && sim > bestSim) bestSim = sim;
+        });
+      });
+      if (bestSim > 0) score = bestSim * 0.8;
+    }
+
+    if (score > 0) scored.push({ doc: p.doc, score: score });
+  });
+
+  if (!scored.length) return [];
+  scored.sort(function (a, b) { return b.score - a.score; });
+
+  var highlightTerms = Array.from(new Set(qraw.concat(qterms)));
+  return scored.slice(0, limit).map(function (item) {
+    var d = item.doc;
+    return {
+      title: d.title,
+      url: d.url || '',
+      type: 'loc',
+      category: d.category || '',
+      domain: d.url ? getDomain(d.url) : ('Local' + (d.category ? ' · ' + d.category : '')),
+      snippet: buildSnippet(d.content, highlightTerms),
+      id: d.id,
+      content: d.content,
+      wordCount: d.wordCount,
+      addedAt: d.addedAt,
+      score: item.score
+    };
+  });
+}
+
+function buildDocRecord(raw) {
+  var content = (raw.content || '').trim();
+  var title = (raw.title || 'Untitled').trim();
+  var url = (raw.url || '').trim();
+  var category = (raw.category || '').trim();
+  var tags = (raw.tags || '').trim();
+  var tokens = tokenize(content);
+  return {
+    title:       title,
+    url:         url,
+    category:    category,
+    tags:        tags,
+    content:     content,
+    snippet:     content.slice(0, 300),
+    tokens:      tokens,
+    titleTokens: tokenize(title),
+    tagTokens:   tokenize(tags + ' ' + category),
+    wordCount:   tokens.length,
+    addedAt:     Date.now()
+  };
+}
+
+async function addToIndex(raw, opts) {
+  opts = opts || {};
+  var content = (raw.content || '').trim();
+  if (content.length < 10) throw new Error('Content too short (minimum 10 characters).');
+  var title = (raw.title || 'Untitled').trim();
+  var url = (raw.url || '').trim();
+
+  if (opts.dedupe) {
+    var existing = opts.existing || await dbGetAll();
+    var dup = existing.find(function (d) {
+      return (url && d.url === url) || (d.title.toLowerCase() === title.toLowerCase() && Math.abs((d.content || '').length - content.length) < 40);
+    });
+    if (dup) return { skipped: true, doc: dup };
+  }
+
+  var record = buildDocRecord(raw);
+  var id = await dbAdd(record);
+  return Object.assign({}, record, { id: id, skipped: false });
+}
+
+async function getIndexStats() {
+  var docs = await dbGetAll();
+  var terms = new Set(), words = 0;
+  docs.forEach(function (d) {
+    var toks = d.tokens && d.tokens.length ? d.tokens : tokenize(d.content);
+    toks.forEach(function (t) { terms.add(t); });
+    words += d.wordCount || 0;
+  });
+  return {
+    docs: docs.length,
+    terms: terms.size,
+    words: words,
+    last: docs.length ? Math.max.apply(null, docs.map(function (d) { return d.addedAt; })) : null
+  };
+}
+
+/* ═══════════════════════════════════════════════════
+   SAFE OFFLINE MATH & UNIT EVALUATOR (No eval!)
+═══════════════════════════════════════════════════ */
+function evaluateInstantQuery(query) {
+  var q = (query || '').trim();
+  if (!q) return null;
+
+  // 1. Unit Conversions
+  var convMatch = q.match(/^(-?\d+(?:\.\d+)?)\s*([a-zA-Z°]+)\s+(?:to|in)\s+([a-zA-Z°]+)$/i);
+  if (convMatch) {
+    var val = parseFloat(convMatch[1]);
+    var from = convMatch[2].toLowerCase().replace('°', '');
+    var to = convMatch[3].toLowerCase().replace('°', '');
+    var converted = convertUnits(val, from, to);
+    if (converted !== null) {
+      return {
+        label: '⚡ Instant Converter · Offline Ready',
+        title: val + ' ' + from + ' = ' + formatNum(converted) + ' ' + to,
+        text: 'Converted locally without network access.'
+      };
+    }
+  }
+
+  // 2. Percentage ("15% of 240")
+  var pctMatch = q.match(/^(-?\d+(?:\.\d+)?)\s*%\s+of\s+(-?\d+(?:\.\d+)?)$/i);
+  if (pctMatch) {
+    var p = parseFloat(pctMatch[1]), base = parseFloat(pctMatch[2]);
+    return {
+      label: '🧮 Instant Calculator · Offline Ready',
+      title: p + '% of ' + base + ' = ' + formatNum((p / 100) * base),
+      text: 'Calculated locally using built-in math engine.'
+    };
+  }
+
+  // 3. Pure Math Expression
+  if (/^[0-9+\-*/%^().,\s_a-zA-Z]+$/.test(q) && /[0-9]/.test(q) && /[+\-*/%^()]|\b(sqrt|abs|sin|cos|tan|log|ln|round|floor|ceil)\b/i.test(q)) {
+    try {
+      var res = safeMathEval(q);
+      if (typeof res === 'number' && isFinite(res)) {
+        return {
+          label: '🧮 Instant Calculator · Offline Ready',
+          title: q + ' = ' + formatNum(res),
+          text: 'Calculated locally with zero network requests.'
+        };
+      }
+    } catch (e) { /* not a math expression */ }
+  }
+  return null;
+}
+
+function formatNum(n) {
+  return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(6)));
+}
+
+function convertUnits(val, f, t) {
+  var alias = {
+    km:'km', kilometer:'km', kilometers:'km',
+    mi:'mi', mile:'mi', miles:'mi',
+    m:'m', meter:'m', meters:'m',
+    ft:'ft', foot:'ft', feet:'ft',
+    cm:'cm', inch:'in', inches:'in', in:'in',
+    kg:'kg', kilogram:'kg', kilograms:'kg',
+    lb:'lb', lbs:'lb', pound:'lb', pounds:'lb',
+    g:'g', gram:'g', grams:'g', oz:'oz', ounce:'oz', ounces:'oz',
+    c:'c', celsius:'c', f:'f', fahrenheit:'f', k:'k', kelvin:'k',
+    kb:'kb', mb:'mb', gb:'gb', tb:'tb'
+  };
+  f = alias[f]; t = alias[t];
+  if (!f || !t || f === t) return null;
+
+  // Temperature
+  if ((f === 'c' || f === 'f' || f === 'k') && (t === 'c' || t === 'f' || t === 'k')) {
+    var c = f === 'c' ? val : f === 'f' ? (val - 32) * 5 / 9 : val - 273.15;
+    return t === 'c' ? c : t === 'f' ? (c * 9 / 5) + 32 : c + 273.15;
+  }
+  // Length (to meters)
+  var len = { km:1000, m:1, cm:0.01, mi:1609.344, ft:0.3048, in:0.0254 };
+  if (len[f] && len[t]) return (val * len[f]) / len[t];
+  // Mass (to grams)
+  var mass = { kg:1000, g:1, lb:453.59237, oz:28.349523 };
+  if (mass[f] && mass[t]) return (val * mass[f]) / mass[t];
+  // Data (base 1024)
+  var data = { kb:1, mb:1024, gb:1048576, tb:1073741824 };
+  if (data[f] && data[t]) return (val * data[f]) / data[t];
+  return null;
+}
+
+function safeMathEval(expr) {
+  var src = expr.replace(/\s+/g, '');
+  var i = 0;
+
+  function peek() { return src[i]; }
+  function eat(ch) { if (src[i] === ch) { i++; return true; } return false; }
+
+  function parseExpr() {
+    var v = parseTerm();
+    while (i < src.length && (peek() === '+' || peek() === '-')) {
+      var op = src[i++];
+      var r = parseTerm();
+      v = op === '+' ? v + r : v - r;
+    }
+    return v;
+  }
+
+  function parseTerm() {
+    var v = parsePow();
+    while (i < src.length && (peek() === '*' || peek() === '/' || peek() === '%')) {
+      var op = src[i++];
+      var r = parsePow();
+      if (op === '*') v *= r;
+      else if (op === '/') { if (r === 0) throw new Error('div0'); v /= r; }
+      else v %= r;
+    }
+    return v;
+  }
+
+  function parsePow() {
+    var v = parseUnary();
+    if (eat('^')) v = Math.pow(v, parsePow());
+    return v;
+  }
+
+  function parseUnary() {
+    if (eat('-')) return -parseUnary();
+    if (eat('+')) return parseUnary();
+    return parsePrimary();
+  }
+
+  function parsePrimary() {
+    if (eat('(')) {
+      var v = parseExpr();
+      if (!eat(')')) throw new Error('paren');
+      return v;
+    }
+    var numMatch = src.slice(i).match(/^\d+(?:\.\d+)?/);
+    if (numMatch) { i += numMatch[0].length; return parseFloat(numMatch[0]); }
+
+    var idMatch = src.slice(i).match(/^[a-zA-Z]+/);
+    if (idMatch) {
+      var name = idMatch[0].toLowerCase();
+      i += name.length;
+      if (name === 'pi') return Math.PI;
+      if (name === 'e') return Math.E;
+      if (!eat('(')) throw new Error('fn');
+      var arg = parseExpr();
+      if (!eat(')')) throw new Error('paren');
+      var fns = {
+        sqrt: Math.sqrt, abs: Math.abs, sin: Math.sin, cos: Math.cos, tan: Math.tan,
+        log: Math.log10, ln: Math.log, round: Math.round, floor: Math.floor, ceil: Math.ceil
+      };
+      if (!fns[name]) throw new Error('unknown fn');
+      return fns[name](arg);
+    }
+    throw new Error('syntax');
+  }
+
+  var result = parseExpr();
+  if (i !== src.length) throw new Error('trailing');
+  return result;
+}
+
+/* ═══════════════════════════════════════════════════
+   ONLINE REAL-TIME APIS (News, Weather, FX, Crypto, Wiki, HN, SO)
+═══════════════════════════════════════════════════ */
+var WIKI = 'https://en.wikipedia.org/w/api.php';
+var WIKI_REST = 'https://en.wikipedia.org/api/rest_v1';
+var HN_API = 'https://hn.algolia.com/api/v1/search';
+var HN_DATE_API = 'https://hn.algolia.com/api/v1/search_by_date';
+var SO_API = 'https://api.stackexchange.com/2.3/search/advanced';
+
+function fetchWithTimeout(url, ms) {
+  var ctrl = new AbortController();
+  var timer = setTimeout(function () { ctrl.abort(); }, ms);
+  return fetch(url, { signal: ctrl.signal }).finally(function () { clearTimeout(timer); });
+}
+
+function timeAgo(ms) {
+  if (!ms) return '';
+  var diff = Math.max(0, Date.now() - Number(ms));
+  var mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return mins + 'm ago';
+  var hrs = Math.floor(mins / 60);
+  if (hrs < 24) return hrs + 'h ago';
+  var days = Math.floor(hrs / 24);
+  if (days < 30) return days + 'd ago';
+  return new Date(Number(ms)).toLocaleDateString();
+}
+
+function isRealtimeQuery(query) {
+  return /\b(news|latest|today|recent|live|breaking|current|score|price|weather|forecast|202[5-9]|release|update|launch|election|match)\b/i.test(query || '');
+}
+
+function isDevQuery(query) {
+  return /\b(javascript|python|java|c\+\+|typescript|react|node|sql|postgres|css|html|git|docker|kubernetes|linux|bash|api|error|exception|regex|http|async)\b/i.test(query || '');
+}
+
+function wmoCondition(code) {
+  var c = Number(code);
+  if (c === 0) return 'Clear sky';
+  if (c >= 1 && c <= 3) return 'Partly cloudy';
+  if (c === 45 || c === 48) return 'Foggy';
+  if (c >= 51 && c <= 57) return 'Drizzle';
+  if (c >= 61 && c <= 67) return 'Rain';
+  if (c >= 71 && c <= 77) return 'Snow';
+  if (c >= 80 && c <= 82) return 'Rain showers';
+  if (c >= 85 && c <= 86) return 'Snow showers';
+  if (c >= 95) return 'Thunderstorm';
+  return 'Variable clouds';
+}
+
+async function fetchLiveWeather(query) {
+  var q = (query || '').replace(/[?!.,]+$/g, '').trim();
+  var m = q.match(/^(?:current\s+)?(?:weather|temperature|temp|forecast)\s+(?:in|for|at|of)?\s*(.+)$/i) ||
+          q.match(/^(.+?)\s+(?:weather|temperature|forecast)(?:\s+today|\s+now)?$/i);
+  if (!m) return null;
+  var city = m[1].replace(/\b(today|now|right now|currently|please)\b/gi, '').trim();
+  if (!city || city.length < 2) return null;
+  try {
+    var geoUrl = 'https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(city) + '&count=1&language=en&format=json';
+    var gr = await fetchWithTimeout(geoUrl, 5000);
+    if (!gr.ok) return null;
+    var gd = await gr.json();
+    var loc = gd.results && gd.results[0];
+    if (!loc) return null;
+
+    var fUrl = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.latitude + '&longitude=' + loc.longitude +
+      '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m' +
+      '&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1';
+    var fr = await fetchWithTimeout(fUrl, 5000);
+    if (!fr.ok) return null;
+    var fd = await fr.json();
+    var cur = fd.current;
+    if (!cur) return null;
+
+    var cTemp = Math.round(cur.temperature_2m);
+    var fTemp = Math.round((cur.temperature_2m * 9 / 5) + 32);
+    var feels = Math.round(cur.apparent_temperature);
+    var hi = fd.daily && fd.daily.temperature_2m_max ? Math.round(fd.daily.temperature_2m_max[0]) : null;
+    var lo = fd.daily && fd.daily.temperature_2m_min ? Math.round(fd.daily.temperature_2m_min[0]) : null;
+    var cond = wmoCondition(cur.weather_code);
+    var place = [loc.name, loc.admin1, loc.country].filter(Boolean).join(', ');
+
+    return {
+      label: '🌤️ Live Weather · Open-Meteo (' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ')',
+      title: place + ': ' + cTemp + '°C (' + fTemp + '°F) · ' + cond,
+      text:  'Feels like ' + feels + '°C · Humidity ' + cur.relative_humidity_2m + '% · Wind ' + cur.wind_speed_10m + ' km/h' +
+             (hi !== null && lo !== null ? (' · Today High ' + hi + '°C / Low ' + lo + '°C') : '') + '.',
+      url:   'https://open-meteo.com/'
+    };
+  } catch (e) { return null; }
+}
+
+async function fetchLiveClock(query) {
+  var q = (query || '').replace(/[?!.,]+$/g, '').trim();
+  if (/^(?:what\s+time\s+is\s+it|current\s+time|time\s+now|today'?s?\s+date|what\s+is\s+today'?s?\s+date)$/i.test(q)) {
+    var now = new Date();
+    return {
+      label: '🕒 Live Clock · Real-Time',
+      title: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      text:  now.toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) +
+             ' · UTC: ' + now.toUTCString()
+    };
+  }
+  var m = q.match(/^(?:current\s+)?time\s+(?:in|at|for)\s+(.+)$/i) ||
+          q.match(/^(.+?)\s+(?:current\s+)?time$/i);
+  if (!m) return null;
+  var city = m[1].replace(/\b(now|currently|today)\b/gi, '').trim();
+  if (!city || city.length < 2 || /\d/.test(city)) return null;
+  try {
+    var geoUrl = 'https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(city) + '&count=1&language=en&format=json';
+    var gr = await fetchWithTimeout(geoUrl, 4500);
+    if (!gr.ok) return null;
+    var gd = await gr.json();
+    var loc = gd.results && gd.results[0];
+    if (!loc || !loc.timezone) return null;
+    var now = new Date();
+    var localTime = new Intl.DateTimeFormat('en-US', {
+      timeZone: loc.timezone, weekday: 'long', year: 'numeric', month: 'short', day: 'numeric',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    }).format(now);
+    return {
+      label: '🕒 Live World Clock · ' + loc.timezone,
+      title: loc.name + (loc.country ? ', ' + loc.country : '') + ' — ' + localTime,
+      text:  'Resolved live timezone (' + loc.timezone + ').'
+    };
+  } catch (e) { return null; }
+}
+
+function normCurrency(raw) {
+  var map = {
+    usd:'USD', dollar:'USD', dollars:'USD', '$':'USD',
+    eur:'EUR', euro:'EUR', euros:'EUR',
+    gbp:'GBP', pound:'GBP', pounds:'GBP',
+    pkr:'PKR', rupee:'INR', rupees:'INR', inr:'INR',
+    aed:'AED', dirham:'AED', sar:'SAR', riyal:'SAR',
+    jpy:'JPY', yen:'JPY', cad:'CAD', aud:'AUD', cny:'CNY', rmb:'CNY',
+    chf:'CHF', try:'TRY', bdt:'BDT', sgd:'SGD', myr:'MYR', krw:'KRW', brl:'BRL'
+  };
+  var k = (raw || '').toLowerCase().trim();
+  if (map[k]) return map[k];
+  if (/^[a-z]{3}$/i.test(k)) return k.toUpperCase();
+  return null;
+}
+
+async function fetchLiveCurrency(query) {
+  var q = (query || '').replace(/[?!,]+$/g, '').trim();
+  var m = q.match(/^(\d+(?:\.\d+)?)?\s*([a-zA-Z]{3}|dollars?|euros?|pounds?|rupees?|yen|dirham|riyal)\s+(?:to|in|=)\s+([a-zA-Z]{3}|dollars?|euros?|pounds?|rupees?|yen|dirham|riyal)$/i) ||
+          q.match(/^(\d+(?:\.\d+)?)?\s*([a-zA-Z]{3})\s+([a-zA-Z]{3})$/i);
+  if (!m) return null;
+  var amt = m[1] ? parseFloat(m[1]) : 1;
+  var from = normCurrency(m[2]);
+  var to = normCurrency(m[3]);
+  if (!from || !to || from === to) return null;
+  try {
+    var r = await fetchWithTimeout('https://open.er-api.com/v6/latest/' + encodeURIComponent(from), 5000);
+    if (!r.ok) return null;
+    var d = await r.json();
+    if (!d.rates || typeof d.rates[to] !== 'number') return null;
+    var rate = d.rates[to];
+    var converted = amt * rate;
+    return {
+      label: '💱 Live Exchange Rate · Open ER-API',
+      title: amt + ' ' + from + ' = ' + converted.toLocaleString(undefined, { maximumFractionDigits: 4 }) + ' ' + to,
+      text:  '1 ' + from + ' = ' + rate.toLocaleString(undefined, { maximumFractionDigits: 6 }) + ' ' + to +
+             (d.time_last_update_utc ? (' · Updated: ' + d.time_last_update_utc) : ''),
+      url:   'https://www.exchangerate-api.com/'
+    };
+  } catch (e) { return null; }
+}
+
+async function fetchLiveCrypto(query) {
+  var q = (query || '').toLowerCase().trim();
+  var coins = {
+    bitcoin:'bitcoin', btc:'bitcoin', ethereum:'ethereum', eth:'ethereum',
+    solana:'solana', sol:'solana', dogecoin:'dogecoin', doge:'dogecoin',
+    ripple:'ripple', xrp:'ripple', cardano:'cardano', ada:'cardano',
+    litecoin:'litecoin', ltc:'litecoin', binance:'binancecoin', bnb:'binancecoin'
+  };
+  var matched = null;
+  if (/\b(price|rate|value|usd|crypto|market)\b/.test(q) || coins[q]) {
+    Object.keys(coins).forEach(function (k) {
+      if (!matched && new RegExp('\\b' + k + '\\b', 'i').test(q)) matched = coins[k];
+    });
+  }
+  if (!matched && /\bcrypto\s+prices?\b/.test(q)) matched = 'bitcoin,ethereum,solana';
+  if (!matched) return null;
+
+  try {
+    var url = 'https://api.coingecko.com/api/v3/simple/price?ids=' + encodeURIComponent(matched) +
+      '&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true';
+    var r = await fetchWithTimeout(url, 5000);
+    if (!r.ok) return null;
+    var d = await r.json();
+    var keys = Object.keys(d);
+    if (!keys.length) return null;
+    if (keys.length === 1) {
+      var id = keys[0], row = d[id];
+      if (!row || typeof row.usd !== 'number') return null;
+      var chg = typeof row.usd_24h_change === 'number' ? row.usd_24h_change.toFixed(2) : null;
+      var ts = row.last_updated_at ? timeAgo(row.last_updated_at * 1000) : 'live';
+      return {
+        label: '₿ Live Crypto Price · CoinGecko (' + ts + ')',
+        title: id.charAt(0).toUpperCase() + id.slice(1) + ': $' + row.usd.toLocaleString(undefined, { maximumFractionDigits: 4 }) + ' USD',
+        text:  (chg !== null ? ('24h change: ' + (Number(chg) >= 0 ? '+' : '') + chg + '% · ') : '') + 'Real-time spot market data.',
+        url:   'https://www.coingecko.com/en/coins/' + id
+      };
+    } else {
+      var summary = keys.map(function (k) {
+        return k.toUpperCase() + ': $' + (d[k].usd || 0).toLocaleString();
+      }).join('  ·  ');
+      return {
+        label: '₿ Live Crypto Market · CoinGecko',
+        title: summary,
+        text:  'Real-time spot prices in USD.',
+        url:   'https://www.coingecko.com/'
+      };
+    }
+  } catch (e) { return null; }
+}
+
+async function fetchLiveDictionary(query) {
+  var m = (query || '').trim().match(/^(?:define|definition\s+of|meaning\s+of)\s+([a-zA-Z-]+)$/i);
+  if (!m) return null;
+  var word = m[1].toLowerCase();
+  try {
+    var r = await fetchWithTimeout('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(word), 4500);
+    if (!r.ok) return null;
+    var arr = await r.json();
+    var entry = arr && arr[0];
+    if (!entry || !entry.meanings || !entry.meanings.length) return null;
+    var meaning = entry.meanings[0];
+    var def = meaning.definitions && meaning.definitions[0];
+    if (!def) return null;
+    return {
+      label: '📖 Live Dictionary · ' + (meaning.partOfSpeech || 'word'),
+      title: entry.word + (entry.phonetic ? '  ' + entry.phonetic : ''),
+      text:  def.definition + (def.example ? (' — Example: "' + def.example + '"') : ''),
+      url:   'https://en.wiktionary.org/wiki/' + encodeURIComponent(word)
+    };
+  } catch (e) { return null; }
+}
+
+async function ddgInstant(query) {
+  if (window.location.protocol === 'file:') return null;
+  try {
+    var r = await fetchWithTimeout('/api/ddg?q=' + encodeURIComponent(query), 4500);
+    if (!r.ok) return null;
+    var d = await r.json();
+    if (d.AbstractText) {
+      return {
+        label: '✨ Live Answer · ' + (d.AbstractSource || 'DuckDuckGo'),
+        title: d.Heading || query,
+        text:  d.AbstractText.length > 480 ? d.AbstractText.slice(0, 480) + '…' : d.AbstractText,
+        url:   d.AbstractURL || ''
+      };
+    }
+    if (d.Answer) {
+      return {
+        label: '✨ Live Instant Answer · DuckDuckGo',
+        title: query,
+        text:  d.Answer,
+        url:   ''
+      };
+    }
+    return null;
+  } catch (e) { return null; }
+}
+
+async function fetchLiveInstantAnswer(query) {
+  var direct = await Promise.all([
+    fetchLiveWeather(query),
+    fetchLiveCurrency(query),
+    fetchLiveCrypto(query),
+    fetchLiveClock(query),
+    fetchLiveDictionary(query)
+  ]);
+  for (var i = 0; i < direct.length; i++) {
+    if (direct[i]) return direct[i];
+  }
+  var [wikiIA, ddgIA] = await Promise.all([wikiSummary(query), ddgInstant(query)]);
+  return ddgIA || wikiIA;
+}
+
+async function newsSearch(query) {
+  if (window.location.protocol === 'file:') return [];
+  try {
+    var r = await fetchWithTimeout('/api/news?q=' + encodeURIComponent(query), 6500);
+    if (!r.ok) return [];
+    var d = await r.json();
+    if (!d.ok || !Array.isArray(d.items)) return [];
+    return d.items.map(function (it) {
+      var dom = it.source || getDomain(it.url);
+      var cleanTitle = (it.title || '').trim();
+      var txt = (it.snippet && it.snippet.length > 10) ? it.snippet : (dom + ' · ' + (it.pubDate || 'Live news'));
+      return {
+        title:     cleanTitle,
+        url:       it.url,
+        snippet:   highlight(txt.slice(0, 240), query, 'em'),
+        plainText: txt,
+        domain:    dom,
+        favicon:   'https://www.google.com/s2/favicons?domain=news.google.com&sz=32',
+        pubMs:     it.pubMs || 0,
+        type:      'news',
+        source:    'Live News'
+      };
+    });
+  } catch (e) { return []; }
+}
+
+async function wikiSearch(query, limit) {
+  var params = new URLSearchParams({
+    action: 'query', list: 'search',
+    srsearch: query, srlimit: String(limit),
+    srprop: 'snippet|wordcount|timestamp',
+    format: 'json', origin: '*'
+  });
+  var resp = await fetchWithTimeout(WIKI + '?' + params, 7500);
+  if (!resp.ok) throw new Error('Wikipedia API error ' + resp.status);
+  var data = await resp.json();
+  return (data.query && data.query.search || []).map(function (item) {
+    var plain = stripHtml(item.snippet || '');
+    var ts = item.timestamp ? Date.parse(item.timestamp) : 0;
+    return {
+      title:     item.title,
+      url:       'https://en.wikipedia.org/wiki/' + encodeURIComponent(item.title.replace(/ /g, '_')),
+      snippet:   highlight(plain + '…', query, 'em'),
+      plainText: plain,
+      domain:    'en.wikipedia.org',
+      favicon:   'https://www.google.com/s2/favicons?domain=wikipedia.org&sz=32',
+      pubMs:     ts,
+      type:      'web',
+      source:    'Wikipedia'
+    };
+  });
+}
+
+async function wikiFullArticle(titleOrUrl) {
+  var title = titleOrUrl;
+  var m = String(titleOrUrl).match(/wikipedia\.org\/wiki\/([^#?]+)/i);
+  if (m) title = decodeURIComponent(m[1]).replace(/_/g, ' ');
+  var params = new URLSearchParams({
+    action: 'query', prop: 'extracts', explaintext: '1', exsectionformat: 'plain',
+    titles: title, redirects: '1', format: 'json', origin: '*'
+  });
+  var r = await fetchWithTimeout(WIKI + '?' + params, 8000);
+  if (!r.ok) throw new Error('Wikipedia fetch failed');
+  var d = await r.json();
+  var pages = d.query && d.query.pages;
+  if (!pages) throw new Error('Article not found');
+  var first = pages[Object.keys(pages)[0]];
+  if (!first || first.missing || !first.extract) throw new Error('No article content');
+  return {
+    title: first.title,
+    url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(first.title.replace(/ /g, '_')),
+    content: first.extract.slice(0, 50000)
+  };
+}
+
+async function wikiSummary(query) {
+  try {
+    var params = new URLSearchParams({
+      action: 'query', list: 'search', srsearch: query, srlimit: '1',
+      format: 'json', origin: '*'
+    });
+    var sr = await fetchWithTimeout(WIKI + '?' + params, 6500);
+    if (!sr.ok) return null;
+    var sd = await sr.json();
+    var hits = sd.query && sd.query.search;
+    if (!hits || !hits.length) return null;
+    var title = hits[0].title;
+
+    var r = await fetchWithTimeout(WIKI_REST + '/page/summary/' + encodeURIComponent(title.replace(/ /g, '_')), 6500);
+    if (!r.ok) return null;
+    var d = await r.json();
+    if (!d.extract || d.extract.length < 30) return null;
+    return {
+      label: '✨ Quick Answer · Wikipedia',
+      title: d.title,
+      text:  d.extract.length > 480 ? d.extract.slice(0, 480) + '…' : d.extract,
+      img:   d.thumbnail && d.thumbnail.source ? d.thumbnail.source : '',
+      url:   (d.content_urls && d.content_urls.desktop && d.content_urls.desktop.page) ||
+             'https://en.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g, '_'))
+    };
+  } catch (e) { return null; }
+}
+
+async function hnSearch(query, limit, byDate) {
+  var endpoint = byDate ? HN_DATE_API : HN_API;
+  var params = new URLSearchParams({
+    query: query, tags: 'story', hitsPerPage: String(Math.min(limit, 8))
+  });
+  var resp = await fetchWithTimeout(endpoint + '?' + params, 6000);
+  if (!resp.ok) throw new Error('HN API error');
+  var data = await resp.json();
+  return (data.hits || []).filter(function (h) { return h.title && h.url; }).map(function (h) {
+    var domain = getDomain(h.url);
+    var text = (h.story_text ? stripHtml(h.story_text) : '') ||
+      ('Community discussion (' + (h.points || 0) + ' pts · ' + (h.num_comments || 0) + ' comments) on ' + domain);
+    return {
+      title:     h.title,
+      url:       h.url,
+      snippet:   highlight(text.slice(0, 240), query, 'em'),
+      plainText: text,
+      domain:    domain,
+      favicon:   'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(domain) + '&sz=32',
+      pubMs:     h.created_at_i ? h.created_at_i * 1000 : 0,
+      type:      'web',
+      source:    byDate ? 'Tech Live' : 'Tech Web'
+    };
+  });
+}
+
+async function soSearch(query, limit) {
+  if (!isDevQuery(query)) return [];
+  try {
+    var params = new URLSearchParams({
+      order: 'desc', sort: 'relevance', q: query, site: 'stackoverflow', pagesize: String(Math.min(limit, 5))
+    });
+    var r = await fetchWithTimeout(SO_API + '?' + params, 5500);
+    if (!r.ok) return [];
+    var d = await r.json();
+    return (d.items || []).map(function (item) {
+      var title = stripHtml(item.title || '');
+      var tags = (item.tags || []).slice(0, 4).join(', ');
+      var text = (item.is_answered ? '✓ Answered · ' : '') + (item.score || 0) + ' votes · ' + (item.answer_count || 0) + ' answers' + (tags ? (' · Tags: ' + tags) : '');
+      return {
+        title:     title,
+        url:       item.link,
+        snippet:   highlight(text, query, 'em'),
+        plainText: text,
+        domain:    'stackoverflow.com',
+        favicon:   'https://www.google.com/s2/favicons?domain=stackoverflow.com&sz=32',
+        pubMs:     item.last_activity_date ? item.last_activity_date * 1000 : 0,
+        type:      'web',
+        source:    'StackOverflow'
+      };
+    });
+  } catch (e) { return []; }
+}
+
+async function wikiSuggest(query) {
+  if (!query || query.length < 2) return [];
+  try {
+    var params = new URLSearchParams({
+      action: 'opensearch', search: query, limit: '5', format: 'json', origin: '*'
+    });
+    var r = await fetchWithTimeout(WIKI + '?' + params, 4000);
+    var d = await r.json();
+    return d[1] || [];
+  } catch (e) { return []; }
+}
+
+/* ═══════════════════════════════════════════════════
+   ONLINE SEARCH CACHE FOR OFFLINE FALLBACK
+═══════════════════════════════════════════════════ */
+async function saveWebCache(query, ia, webResults) {
+  if (!webResults || !webResults.length) return;
+  try {
+    await wcPut({
+      queryKey: query.toLowerCase().trim(),
+      query:    query.trim(),
+      ia:       ia && ia.url ? ia : null,
+      results:  webResults.slice(0, 10),
+      cachedAt: Date.now()
+    });
+  } catch (e) {}
+}
+
+async function searchWebCache(query, limit) {
+  try {
+    var all = await wcGetAll();
+    if (!all.length) return { ia: null, results: [] };
+    var ql = query.toLowerCase().trim();
+    var terms = rawWords(query);
+    var exact = all.find(function (e) { return e.queryKey === ql; });
+    var hits = [];
+
+    if (exact) {
+      hits = exact.results.map(function (r) {
+        return Object.assign({}, r, { type: 'cache' });
+      });
+      return { ia: exact.ia, results: hits.slice(0, limit) };
+    }
+
+    var seen = new Set();
+    all.forEach(function (entry) {
+      (entry.results || []).forEach(function (r) {
+        if (seen.has(r.url)) return;
+        var hay = (r.title + ' ' + (r.plainText || '') + ' ' + entry.query).toLowerCase();
+        var match = terms.length
+          ? terms.some(function (t) { return hay.indexOf(t) !== -1; })
+          : hay.indexOf(ql) !== -1;
+        if (match) {
+          seen.add(r.url);
+          hits.push(Object.assign({}, r, { type: 'cache' }));
+        }
+      });
+    });
+    return { ia: null, results: hits.slice(0, limit) };
+  } catch (e) { return { ia: null, results: [] }; }
+}
+
+/* ═══════════════════════════════════════════════════
+   URL FETCHER (for indexing URLs)
+═══════════════════════════════════════════════════ */
+async function fetchUrl(url) {
+  if (/^https?:\/\/en\.wikipedia\.org\/wiki\//i.test(url)) {
+    try { return await wikiFullArticle(url); } catch (e) {}
+  }
+
+  var proxies = [
+    'https://corsproxy.io/?' + encodeURIComponent(url),
+    'https://api.allorigins.win/raw?url=' + encodeURIComponent(url)
+  ];
+  var html = null;
+  try {
+    var r = await fetchWithTimeout(url, 7000);
+    if (r.ok) html = await r.text();
+  } catch (e) {}
+  if (!html) {
+    for (var i = 0; i < proxies.length; i++) {
+      try {
+        var r2 = await fetchWithTimeout(proxies[i], 9000);
+        if (r2.ok) { html = await r2.text(); break; }
+      } catch (e) {}
+    }
+  }
+  if (!html) throw new Error('Could not fetch URL (CORS blocked or offline). Try pasting text instead.');
+  return parseHTML(html, url);
+}
+
+function parseHTML(html, url) {
+  var parser = new DOMParser();
+  var doc = parser.parseFromString(html, 'text/html');
+  ['script', 'style', 'nav', 'header', 'footer', 'aside'].forEach(function (sel) {
+    doc.querySelectorAll(sel).forEach(function (el) { el.remove(); });
+  });
+  var title = ((doc.querySelector('title') || {}).textContent || url || 'Imported Page').trim();
+  var content = '';
+  var selectors = ['article', '[role="main"]', 'main', '.content', '#content', 'body'];
+  for (var i = 0; i < selectors.length; i++) {
+    var el = doc.querySelector(selectors[i]);
+    if (el && el.textContent.trim().length > 150) {
+      content = el.textContent.replace(/\s+/g, ' ').trim().slice(0, 50000);
+      break;
+    }
+  }
+  if (!content) content = (doc.body ? doc.body.textContent : '').replace(/\s+/g, ' ').trim().slice(0, 50000);
+  return { title: title, content: content, url: url };
+}
+
+/* ═══════════════════════════════════════════════════
+   BUILT-IN OFFLINE KNOWLEDGE BASE (Auto-seeded once)
+═══════════════════════════════════════════════════ */
+var SAMPLES = [
+  { title:'Artificial Intelligence', url:'https://en.wikipedia.org/wiki/Artificial_intelligence',
+    content:'Artificial intelligence (AI) is intelligence demonstrated by machines, in contrast to natural intelligence displayed by humans and animals. AI research studies intelligent agents — systems that perceive their environment and act to maximize success. Key subfields include machine learning, deep learning, natural language processing (NLP), computer vision, robotics, and reasoning. Modern AI powers web search engines, recommendation systems, large language models, medical diagnostics, and autonomous vehicles.' },
+  { title:'Machine Learning', url:'https://en.wikipedia.org/wiki/Machine_learning',
+    content:'Machine learning (ML) is a subfield of artificial intelligence enabling algorithms to learn patterns from data without being explicitly programmed. Three core paradigms are supervised learning (labeled examples), unsupervised learning (clustering and dimensionality reduction), and reinforcement learning (reward feedback). Deep learning uses multi-layer neural networks. Widely used frameworks include PyTorch, TensorFlow, scikit-learn, and JAX.' },
+  { title:'How Search Engines Work', url:'https://en.wikipedia.org/wiki/Web_search_engine',
+    content:'A web search engine discovers, organizes, and ranks information via crawling, indexing, and ranking. Crawlers follow hyperlinks across the web. Indexing builds inverted indexes mapping terms to documents. Ranking scores relevance using algorithms like TF-IDF (Term Frequency-Inverse Document Frequency), BM25, PageRank link authority, and neural semantic embeddings to match user intent.' },
+  { title:'Progressive Web Apps (PWA)', url:'https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps',
+    content:'Progressive Web Apps (PWAs) combine modern web standards to deliver installable, offline-capable applications. A Service Worker intercepts network fetches to serve cached app shells when offline. A Web App Manifest defines name, theme color, icons, and display mode. IndexedDB stores structured local datasets for offline search and persistence.' },
+  { title:'JavaScript Programming', url:'https://developer.mozilla.org/en-US/docs/Web/JavaScript',
+    content:'JavaScript (JS) is a versatile, high-level, just-in-time compiled programming language powering interactive web browsers and Node.js servers. Core features include closures, prototypes, promises, async/await, ES modules, and Web APIs such as DOM, Fetch, IndexedDB, Service Workers, Canvas, and WebSockets. Major engines are V8, SpiderMonkey, and JavaScriptCore.' },
+  { title:'Python Programming Language', url:'https://en.wikipedia.org/wiki/Python_(programming_language)',
+    content:'Python is a high-level, readable general-purpose programming language created by Guido van Rossum in 1991. Using significant indentation, Python supports procedural, object-oriented, and functional styles. Its ecosystem includes NumPy, Pandas, SciPy, Scikit-learn, PyTorch, Django, Flask, and FastAPI, dominating data science, AI, and automation.' },
+  { title:'Databases and SQL', url:'https://en.wikipedia.org/wiki/SQL',
+    content:'Databases organize structured or unstructured data for reliable storage and fast querying. Relational databases (PostgreSQL, MySQL, SQLite) store tables linked by keys and use SQL (Structured Query Language) with ACID transactions. NoSQL databases (MongoDB, Redis, IndexedDB) support document, key-value, graph, and columnar models for flexible scaling.' },
+  { title:'Computer Networking and HTTP', url:'https://en.wikipedia.org/wiki/HTTP',
+    content:'Computer networks communicate via layered protocols like TCP/IP, DNS, TLS, and HTTP/HTTPS. DNS translates domain names to IP addresses. TCP ensures reliable ordered packets. TLS encrypts connections for security. HTTP defines stateless request-response methods (GET, POST, PUT, DELETE) and status codes (200 OK, 404 Not Found, 503 Unavailable) for the World Wide Web.' },
+  { title:'Operating Systems', url:'https://en.wikipedia.org/wiki/Operating_system',
+    content:'An operating system (OS) manages computer hardware, memory, processes, file systems, and security. Major operating systems include Linux, Windows, macOS, Android, and iOS. The OS kernel schedules CPU threads, isolates virtual memory, handles device drivers, and provides system calls to applications.' },
+  { title:'Cloud Computing', url:'https://en.wikipedia.org/wiki/Cloud_computing',
+    content:'Cloud computing delivers on-demand servers, storage, databases, networking, and software over the internet. Service models span IaaS, PaaS, and SaaS across AWS, Azure, and Google Cloud. Containers (Docker) and orchestration (Kubernetes) provide portable, fault-tolerant, and auto-scaling deployments.' },
+  { title:'Cybersecurity', url:'https://en.wikipedia.org/wiki/Computer_security',
+    content:'Cybersecurity defends systems and data against unauthorized access and attacks. Core defenses follow the CIA triad (Confidentiality, Integrity, Availability) using TLS/AES encryption, multi-factor authentication, input sanitization against XSS and SQL injection, firewalls, and zero-trust architecture.' },
+  { title:'Blockchain Technology', url:'https://en.wikipedia.org/wiki/Blockchain',
+    content:'A blockchain is a distributed, append-only ledger linking blocks of transactions with cryptographic hashes. Introduced by Bitcoin in 2009 and extended by Ethereum smart contracts, consensus protocols include Proof of Work and Proof of Stake.' },
+  { title:'Quantum Computing', url:'https://en.wikipedia.org/wiki/Quantum_computing',
+    content:'Quantum computing harnesses quantum superposition, entanglement, and interference using qubits instead of classical binary bits. Quantum algorithms like Shor factoring and Grover search offer exponential or quadratic speedups for cryptography, chemistry simulation, and combinatorial optimization.' },
+  { title:'Space Exploration and Solar System', url:'https://en.wikipedia.org/wiki/Solar_System',
+    content:'The Solar System consists of the Sun and eight planets: Mercury, Venus, Earth, Mars (rocky inner planets), Jupiter, Saturn (gas giants), Uranus, and Neptune (ice giants). Space exploration milestones include Sputnik 1 (1957), Apollo 11 Moon landing (1969), Voyager interstellar probes, Mars rovers, and the James Webb Space Telescope (2021).' },
+  { title:'Climate Change', url:'https://en.wikipedia.org/wiki/Climate_change',
+    content:'Climate change refers to long-term shifts in global temperatures and weather patterns driven primarily since the 19th century by greenhouse gas emissions (CO2 and methane) from burning fossil fuels. Effects include sea-level rise, heatwaves, melting glaciers, and ecosystem disruption. Mitigation relies on solar, wind, electrification, efficiency, and reforestation.' },
+  { title:'DNA and Genetics', url:'https://en.wikipedia.org/wiki/DNA',
+    content:'DNA (deoxyribonucleic acid) is a double-helix molecule encoding genetic instructions using four nucleotide bases: adenine (A), thymine (T), guanine (G), and cytosine (C). Genes direct protein synthesis. CRISPR-Cas9 enables precise genome editing in medicine and biotechnology.' },
+  { title:'The Human Brain', url:'https://en.wikipedia.org/wiki/Human_brain',
+    content:'The human brain contains roughly 86 billion neurons connected by trillions of synapses. Key structures include the cerebrum (cognition and language), cerebellum (balance and motor coordination), brainstem (vital functions), and hippocampus (memory formation). Neuroplasticity enables lifelong learning.' },
+  { title:'Renewable Energy', url:'https://en.wikipedia.org/wiki/Renewable_energy',
+    content:'Renewable energy is generated from naturally replenishing resources: solar photovoltaics, wind turbines, hydropower, geothermal heat, and tidal energy. Paired with lithium-ion and grid battery storage, clean renewables decarbonize electricity and transport.' },
+  { title:'The Internet and World Wide Web', url:'https://en.wikipedia.org/wiki/Internet',
+    content:'The Internet is a global network of interconnected networks built on TCP/IP, descending from ARPANET (1969). Tim Berners-Lee invented the World Wide Web in 1989 at CERN using HTML, HTTP, and URLs, connecting over 5 billion people worldwide.' },
+  { title:'Vaccines and Immunology', url:'https://en.wikipedia.org/wiki/Vaccine',
+    content:'Vaccines train the adaptive immune system (B cells and T cells) to recognize pathogens without causing severe disease. Technologies include live-attenuated, inactivated, subunit, viral vector, and mRNA vaccines. Herd immunity slows transmission and eradicated smallpox.' },
+  { title:'Nutrition and Health', url:'https://en.wikipedia.org/wiki/Nutrition',
+    content:'Nutrition examines how macronutrients (carbohydrates, proteins, healthy fats), micronutrients (vitamins and minerals), water, and dietary fiber support metabolism, gut microbiome diversity, cardiovascular wellness, and cellular repair.' },
+  { title:'Mental Health and Psychology', url:'https://en.wikipedia.org/wiki/Mental_health',
+    content:'Mental health reflects emotional, psychological, and social well-being. Evidence-based approaches include cognitive behavioral therapy (CBT), regular physical exercise, adequate sleep, social connection, and clinical care for conditions like depression and anxiety.' },
+  { title:'World War II', url:'https://en.wikipedia.org/wiki/World_War_II',
+    content:'World War II (1939–1945) was a global conflict between the Allies and Axis powers involving over 30 countries. Key turning points included the Battle of Britain, Stalingrad, Pearl Harbor, D-Day in Normandy, and the end of hostilities in 1945, followed by the founding of the United Nations.' },
+  { title:'The Renaissance', url:'https://en.wikipedia.org/wiki/Renaissance',
+    content:'The Renaissance (14th–17th centuries) sparked a cultural, artistic, and scientific rebirth across Europe starting in Italy. Figures like Leonardo da Vinci, Michelangelo, Galileo Galilei, and Johannes Gutenberg (movable-type printing press) transformed art, astronomy, and human knowledge.' },
+  { title:'Ancient Rome', url:'https://en.wikipedia.org/wiki/Ancient_Rome',
+    content:'Ancient Rome evolved from a Republic into a Mediterranean Empire (27 BC–476 AD), pioneering concrete architecture (Pantheon, Colosseum), aqueducts, paved road networks, codified civil law, and the Latin language.' },
+  { title:'Economics — Supply and Demand', url:'https://en.wikipedia.org/wiki/Supply_and_demand',
+    content:'Supply and demand models how market prices balance the quantity producers offer with the quantity consumers want. Equilibrium occurs where supply equals demand, shaped by elasticity, production costs, substitutes, and income.' },
+  { title:'Physics — Laws of the Universe', url:'https://en.wikipedia.org/wiki/Physics',
+    content:'Physics studies matter, energy, space, and time. Pillars include Newtonian classical mechanics, thermodynamics, Maxwell electromagnetism, Einstein special and general relativity (E=mc^2 and curved spacetime), and quantum mechanics.' },
+  { title:'Mathematics and Calculus', url:'https://en.wikipedia.org/wiki/Mathematics',
+    content:'Mathematics explores numbers, geometry, algebra, probability, statistics, and calculus. Differential calculus measures instantaneous rates of change (derivatives), while integral calculus computes accumulated quantities and areas. Linear algebra and probability form the mathematical foundation of modern machine learning and graphics.' }
+];
+
+/* ═══════════════════════════════════════════════════
+   HTML & UI HELPERS
+═══════════════════════════════════════════════════ */
+function escHtml(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function highlight(text, query, tag) {
+  tag = tag || 'mark';
+  if (!text) return '';
+  var escaped = escHtml(text);
+  if (!settings.highlight || !query) return escaped;
+  var terms = query.trim().split(/\s+/).filter(function (t) { return t.length >= 2; })
+    .map(function (t) { return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
+  if (!terms.length) return escaped;
+  return escaped.replace(new RegExp('(' + terms.join('|') + ')', 'gi'), '<' + tag + '>$1</' + tag + '>');
+}
+
+function stripHtml(html) {
+  try {
+    var d = new DOMParser().parseFromString(html, 'text/html');
+    return d.body.textContent || '';
+  } catch (e) {
+    return String(html || '').replace(/<[^>]*>/g, '');
+  }
+}
+
+function isOnline() {
+  return navigator.onLine && !settings.preferOffline;
+}
+
+function updateNetStatus() {
+  var on = isOnline();
+  var el = document.getElementById('net');
+  el.className = on ? 'on' : 'off';
+  var label = on ? 'Online' : (navigator.onLine ? 'Offline (Manual)' : 'Offline');
+  document.getElementById('net-txt').textContent = label;
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
+  document.querySelectorAll('.panel').forEach(function (p) { p.classList.toggle('on', p.id === 'p-' + tab); });
+  if (tab === 'index') refreshIndexPanel();
+  if (tab === 'settings') { applySettings(); updateCacheStatuses(); }
+}
+
+function showHero() {
+  document.getElementById('hero').style.display = 'block';
+  document.getElementById('res-area').style.display = 'none';
+  allResults = [];
+}
+
+function showResults() {
+  document.getElementById('hero').style.display = 'none';
+  document.getElementById('res-area').style.display = 'block';
+}
+
+function setProgress(show, pct, label) {
+  document.getElementById('prog').style.display = show ? 'block' : 'none';
+  document.getElementById('prog-fill').style.width = (pct || 0) + '%';
+  document.getElementById('prog-lbl').textContent = label || '';
+}
+
+/* ═══════════════════════════════════════════════════
+   LOCAL DOCUMENT READER MODAL
+═══════════════════════════════════════════════════ */
+function openReader(doc, query) {
+  document.getElementById('reader-title').textContent = doc.title || 'Local Document';
+  var metaParts = [];
+  if (doc.wordCount) metaParts.push('📝 ' + doc.wordCount.toLocaleString() + ' words');
+  if (doc.addedAt) metaParts.push('🕐 ' + new Date(doc.addedAt).toLocaleDateString());
+  if (doc.domain) metaParts.push('📂 ' + doc.domain);
+  document.getElementById('reader-meta').textContent = metaParts.join('  ·  ') || 'Local Document';
+
+  var uEl = document.getElementById('reader-url');
+  if (doc.url && doc.url !== '#') {
+    uEl.href = doc.url;
+    uEl.style.display = 'inline';
+  } else {
+    uEl.style.display = 'none';
+  }
+
+  var bodyText = doc.content || doc.plainText || stripHtml(doc.snippet || '');
+  document.getElementById('reader-body').innerHTML = query
+    ? highlight(bodyText, query, 'mark')
+    : escHtml(bodyText);
+  document.getElementById('reader-wrap').classList.add('on');
+}
+
+function closeReader() {
+  document.getElementById('reader-wrap').classList.remove('on');
+}
+
+/* ═══════════════════════════════════════════════════
+   RENDER RESULTS
+═══════════════════════════════════════════════════ */
+function updateFilterCounts() {
+  var counts = { all: allResults.length, news: 0, web: 0, loc: 0, cache: 0 };
+  allResults.forEach(function (r) { if (counts[r.type] !== undefined) counts[r.type]++; });
+  document.querySelectorAll('.fbtn').forEach(function (btn) {
+    var f = btn.dataset.f;
+    var labels = { all: 'All', news: '📰 Live News', web: '🌐 Web', loc: '📂 Local', cache: '💾 Cached' };
+    btn.textContent = labels[f] + ' (' + (counts[f] || 0) + ')';
+    btn.style.display = (f === 'all' || counts[f] > 0) ? '' : 'none';
+  });
+}
+
+function renderResults() {
+  updateFilterCounts();
+  var list = document.getElementById('res-list');
+  var filtered = allResults.filter(function (r) {
+    return currentFilter === 'all' || r.type === currentFilter;
+  });
+
+  if (!filtered.length) {
+    list.innerHTML = '<div class="empty"><div class="empty-ic">🔍</div><h3>No results in this filter</h3><p>Try switching to "All" or searching different keywords.</p></div>';
+  } else {
+    list.innerHTML = filtered.map(function (r, idx) {
+      var fav = r.favicon
+        ? '<img src="' + escHtml(r.favicon) + '" onerror="this.style.display=\'none\'" alt="" loading="lazy">'
+        : (r.type === 'news' ? '📰' : r.type === 'web' ? '🌐' : r.type === 'cache' ? '💾' : '📄');
+      var tagCls = r.type === 'news' ? 'news' : r.type === 'web' ? 'web' : r.type === 'cache' ? 'cache' : 'loc';
+      var tagTxt = r.type === 'news' ? '📰 Live News' : r.type === 'web' ? ('🌐 ' + escHtml(r.source || 'Web')) : (r.type === 'cache' ? '💾 Cached Web' : '📂 Local');
+      var timeBadge = r.pubMs ? '<span class="r-time">🕒 ' + escHtml(timeAgo(r.pubMs)) + '</span>' : '';
+
+      var actionBtn = '';
+      if (r.type === 'web' || r.type === 'news') {
+        actionBtn = '<button class="r-act save-btn" type="button" data-idx="' + idx + '">📌 Save Offline</button>';
+      } else if (r.type === 'loc') {
+        actionBtn = '<button class="r-act read-btn" type="button" data-idx="' + idx + '">📖 Read</button>';
+      }
+
+      return '<div class="rcard" data-idx="' + idx + '" tabindex="0" role="listitem">' +
+        '<div class="rmeta">' +
+          '<div class="rfav">' + fav + '</div>' +
+          '<span class="rdom">' + escHtml(r.domain || '') + '</span>' +
+          timeBadge +
+          actionBtn +
+          '<span class="rtag ' + tagCls + '">' + tagTxt + '</span>' +
+        '</div>' +
+        '<div class="rtitle">' + highlight(r.title, currentQuery, 'mark') + '</div>' +
+        '<div class="rsnip">' + (r.snippet || '') + '</div>' +
+      '</div>';
+    }).join('');
+
+    list.querySelectorAll('.rcard').forEach(function (card) {
+      var r = filtered[Number(card.dataset.idx)];
+      function activate() {
+        if (r.type === 'loc' && (!r.url || !isOnline())) {
+          openReader(r, currentQuery);
+        } else if (r.url && r.url !== '#') {
+          openUrl(r.url);
+        } else {
+          openReader(r, currentQuery);
+        }
+      }
+      card.addEventListener('click', activate);
+      card.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); }
+      });
+    });
+
+    list.querySelectorAll('.read-btn').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        openReader(filtered[Number(btn.dataset.idx)], currentQuery);
+      });
+    });
+
+    list.querySelectorAll('.save-btn').forEach(function (btn) {
+      btn.addEventListener('click', async function (e) {
+        e.stopPropagation();
+        var r = filtered[Number(btn.dataset.idx)];
+        btn.disabled = true;
+        btn.textContent = '⏳ Saving…';
+        try {
+          var doc;
+          if (/wikipedia\.org\/wiki\//i.test(r.url)) {
+            doc = await wikiFullArticle(r.url);
+          } else {
+            try { doc = await fetchUrl(r.url); }
+            catch (err) {
+              doc = { title: r.title, url: r.url, content: (r.title + '. ' + (r.plainText || stripHtml(r.snippet))).trim() };
+            }
+          }
+          var saved = await addToIndex(doc, { dedupe: true });
+          btn.textContent = saved.skipped ? '✅ In Index' : '✅ Saved';
+          btn.classList.add('saved');
+          toast('ok', '📌', saved.skipped ? 'Already in your offline index' : '"' + doc.title.slice(0, 42) + '" saved offline!');
+          await updateStatsBadge();
+        } catch (err) {
+          btn.disabled = false;
+          btn.textContent = '📌 Save Offline';
+          toast('er', '❌', err.message || 'Could not save page');
+        }
+      });
+    });
+  }
+  document.getElementById('res-cnt').textContent = filtered.length + ' result' + (filtered.length !== 1 ? 's' : '');
+}
+
+function openUrl(url) {
+  if (url && url !== '#') window.open(url, '_blank', 'noopener');
+}
+
+/* ═══════════════════════════════════════════════════
+   MAIN SEARCH PIPELINE
+═══════════════════════════════════════════════════ */
+async function doSearch(query) {
+  query = (query || '').trim();
+  if (!query) return;
+
+  var seq = ++searchSeq;
+  currentQuery = query;
+  currentFilter = 'all';
+  document.querySelectorAll('.fbtn').forEach(function (b) { b.classList.toggle('on', b.dataset.f === 'all'); });
+
+  document.getElementById('q').value = query;
+  hideAC();
+  showResults();
+
+  document.getElementById('spin').style.display = 'flex';
+  document.getElementById('sbtn').style.display = 'none';
+  document.getElementById('ia-box').className = '';
+  document.getElementById('res-hdr').className = '';
+  document.getElementById('res-list').innerHTML = '<div class="empty"><div class="empty-ic">⏳</div><h3>Searching…</h3></div>';
+
+  try {
+    var limit = settings.maxResults;
+    var mathIA = evaluateInstantQuery(query);
+    var results = [], ia = mathIA, sources = [];
+    var offlineRes = await offlineSearch(query, limit).catch(function () { return []; });
+
+    if (isOnline()) {
+      var realtime = isRealtimeQuery(query);
+      var newsProm = newsSearch(query).catch(function () { return []; });
+      var wikiProm = wikiSearch(query, limit).catch(function () { return null; });
+      var hnProm   = settings.includeHN ? hnSearch(query, limit, realtime).catch(function () { return []; }) : Promise.resolve([]);
+      var soProm   = soSearch(query, limit).catch(function () { return []; });
+      var iaProm   = mathIA ? Promise.resolve(mathIA) : fetchLiveInstantAnswer(query).catch(function () { return null; });
+
+      var [newsRes, wikiRes, hnRes, soRes, webIA] = await Promise.all([newsProm, wikiProm, hnProm, soProm, iaProm]);
+      if (seq !== searchSeq) return;
+
+      var allLiveFailed = wikiRes === null && !newsRes.length && !hnRes.length && !soRes.length && !webIA;
+      if (allLiveFailed) {
+        // Network unreachable even though navigator.onLine was true -> graceful fallback!
+        var wc = await searchWebCache(query, limit);
+        results = offlineRes.concat(wc.results).slice(0, limit);
+        if (!ia) ia = wc.ia || buildOfflineIA(offlineRes);
+        sources.push('📂 Offline Fallback');
+        if (wc.results.length) sources.push('💾 Cached Web');
+        toast('inf', '📴', 'Network unreachable — showing offline & cached results');
+      } else {
+        var webRes = mergeRealtimeWeb(newsRes || [], wikiRes || [], hnRes || [], soRes || [], realtime, Math.max(limit, 12));
+        if (!ia && webIA) ia = webIA;
+        if (webRes.length) saveWebCache(query, webIA, webRes);
+        if (newsRes.length) sources.push('📰 Live News');
+        if ((wikiRes && wikiRes.length) || hnRes.length || soRes.length) sources.push('🌐 Live Web');
+        if (offlineRes.length) sources.push('📂 Local Index');
+        var localSlice = realtime ? offlineRes.slice(0, 2) : offlineRes.slice(0, 3);
+        results = realtime
+          ? webRes.concat(localSlice).slice(0, Math.max(limit, 12))
+          : localSlice.concat(webRes).slice(0, Math.max(limit, 12));
+      }
+    } else {
+      var wc2 = await searchWebCache(query, limit);
+      if (seq !== searchSeq) return;
+      results = offlineRes.concat(wc2.results).slice(0, limit);
+      if (!ia) ia = buildOfflineIA(offlineRes) || wc2.ia;
+      if (offlineRes.length) sources.push('📂 Local Index');
+      if (wc2.results.length) sources.push('💾 Cached Web');
+      if (!sources.length) sources.push('📂 Local Index');
+    }
+
+    if (seq !== searchSeq) return;
+    allResults = results;
+
+    if (ia) {
+      var iaBox = document.getElementById('ia-box');
+      iaBox.className = 'show';
+      document.getElementById('ia-top').textContent = ia.label || '✨ Quick Answer';
+      document.getElementById('ia-title').textContent = ia.title;
+      document.getElementById('ia-text').textContent = ia.text;
+      var imgEl = document.getElementById('ia-img');
+      if (ia.img) { imgEl.src = ia.img; imgEl.style.display = 'block'; }
+      else { imgEl.style.display = 'none'; }
+
+      var iaLink = document.getElementById('ia-link');
+      if (ia.url && isOnline()) { iaLink.href = ia.url; iaLink.style.display = 'inline'; }
+      else { iaLink.style.display = 'none'; }
+
+      var iaRead = document.getElementById('ia-read');
+      if (ia.localDoc) {
+        iaRead.style.display = 'inline';
+        iaRead.onclick = function () { openReader(ia.localDoc, currentQuery); };
+      } else {
+        iaRead.style.display = 'none';
+      }
+    }
+
+    if (results.length || ia) {
+      document.getElementById('res-hdr').className = 'show';
+      document.getElementById('res-src').textContent = sources.join(' · ');
+    }
+
+    if (!results.length && !ia) {
+      document.getElementById('res-list').innerHTML =
+        '<div class="empty"><div class="empty-ic">🔍</div>' +
+        '<h3>No results for "' + escHtml(query) + '"</h3>' +
+        '<p>Try different keywords, or add articles &amp; files in <strong>My Index</strong> for offline search.</p></div>';
+      updateFilterCounts();
+    } else if (results.length) {
+      renderResults();
+    } else {
+      document.getElementById('res-list').innerHTML = '';
+      document.getElementById('res-cnt').textContent = 'Instant Answer';
+      updateFilterCounts();
+    }
+  } catch (err) {
+    if (seq !== searchSeq) return;
+    document.getElementById('res-list').innerHTML =
+      '<div class="empty"><div class="empty-ic">⚠️</div><h3>Search Error</h3><p>' + escHtml(err.message) + '</p></div>';
+  } finally {
+    if (seq === searchSeq) {
+      document.getElementById('spin').style.display = 'none';
+      document.getElementById('sbtn').style.display = '';
+    }
+  }
+}
+
+function mergeRealtimeWeb(news, wiki, hn, so, prioritizeFresh, limit) {
+  var out = [];
+  var seen = new Set();
+  function pushItem(it) {
+    if (!it || !it.url || seen.has(it.url)) return;
+    seen.add(it.url);
+    out.push(it);
+  }
+  var streams = prioritizeFresh ? [news, hn, so, wiki] : [wiki, news, so, hn];
+  var maxLen = Math.max.apply(null, streams.map(function (s) { return s.length; }).concat([0]));
+  for (var i = 0; i < maxLen && out.length < limit; i++) {
+    for (var j = 0; j < streams.length && out.length < limit; j++) {
+      if (i < streams[j].length) pushItem(streams[j][i]);
+    }
+  }
+  return out.slice(0, limit);
+}
+
+function buildOfflineIA(offlineRes) {
+  if (!offlineRes || !offlineRes.length) return null;
+  var top = offlineRes[0];
+  if (top.score < 1.2) return null;
+  return {
+    label: '✨ Quick Answer · Local Index',
+    title: top.title,
+    text:  (top.content || '').slice(0, 360) + ((top.content || '').length > 360 ? '…' : ''),
+    url:   top.url,
+    localDoc: top
+  };
+}
+
+/* ═══════════════════════════════════════════════════
+   AUTOCOMPLETE (Works Online + Offline!)
+═══════════════════════════════════════════════════ */
+function hideAC() {
+  acSelected = -1;
+  var ac = document.getElementById('ac');
+  ac.style.display = 'none';
+  ac.innerHTML = '';
+}
+
+function triggerAC(val) {
+  if (!settings.autocomplete || !val || val.trim().length < 2) { hideAC(); return; }
+  clearTimeout(acTimer);
+  acTimer = setTimeout(async function () {
+    var q = val.trim().toLowerCase();
+    var localDocs = await dbGetAll().catch(function () { return []; });
+    var localHits = localDocs
+      .filter(function (d) { return d.title.toLowerCase().indexOf(q) !== -1; })
+      .slice(0, 3)
+      .map(function (d) { return { text: d.title, kind: 'Local' }; });
+
+    var webHits = isOnline()
+      ? (await wikiSuggest(val).catch(function () { return []; })).map(function (s) { return { text: s, kind: 'Web' }; })
+      : [];
+
+    var seen = new Set();
+    var merged = [];
+    localHits.concat(webHits).forEach(function (item) {
+      var k = item.text.toLowerCase();
+      if (!seen.has(k)) { seen.add(k); merged.push(item); }
+    });
+    merged = merged.slice(0, 6);
+    if (!merged.length) { hideAC(); return; }
+
+    var ac = document.getElementById('ac');
+    acSelected = -1;
+    ac.innerHTML = merged.map(function (s) {
+      return '<div class="ac-row" role="option" data-v="' + escHtml(s.text) + '">' +
+        '<span class="ac-ic">' + (s.kind === 'Local' ? '📂' : '🔍') + '</span>' +
+        '<span>' + escHtml(s.text) + '</span>' +
+        '<span class="ac-tag">' + s.kind + '</span>' +
+      '</div>';
+    }).join('');
+    ac.style.display = 'block';
+    ac.querySelectorAll('.ac-row').forEach(function (row) {
+      row.addEventListener('mousedown', function (e) { e.preventDefault(); doSearch(row.dataset.v); });
+    });
+  }, 200);
+}
+
+/* ═══════════════════════════════════════════════════
+   INDEX PANEL & MANAGEMENT
+═══════════════════════════════════════════════════ */
+async function updateStatsBadge() {
+  try {
+    var st = await getIndexStats();
+    document.getElementById('idx-cnt').textContent = st.docs;
+    document.getElementById('hero-idx').textContent = st.docs > 0
+      ? ('📚 ' + st.docs + ' offline documents · ' + st.terms.toLocaleString() + ' indexed terms ready')
+      : '📂 Offline index is empty — click My Index to add documents';
+    return st;
+  } catch (e) { return { docs: 0, terms: 0, words: 0, last: null }; }
+}
+
+async function refreshIndexPanel() {
+  var st = await updateStatsBadge();
+  document.getElementById('s-docs').textContent  = st.docs;
+  document.getElementById('s-terms').textContent = st.terms.toLocaleString();
+  document.getElementById('s-words').textContent = st.words.toLocaleString();
+  document.getElementById('s-last').textContent  = st.last ? new Date(st.last).toLocaleDateString() : '—';
+  cachedDocs = await dbGetAll().catch(function () { return []; });
+  populateCategoryFilter(cachedDocs);
+  renderDocList();
+}
+
+function populateCategoryFilter(docs) {
+  var sel = document.getElementById('cat-filter');
+  var prev = sel.value || 'all';
+  var cats = Array.from(new Set(docs.map(function (d) { return d.category || 'General'; }))).sort();
+  sel.innerHTML = '<option value="all">All Categories (' + docs.length + ')</option>' +
+    cats.map(function (c) {
+      var n = docs.filter(function (d) { return (d.category || 'General') === c; }).length;
+      return '<option value="' + escHtml(c) + '">' + escHtml(c) + ' (' + n + ')</option>';
+    }).join('');
+  if (cats.indexOf(prev) !== -1) sel.value = prev;
+}
+
+function renderDocList() {
+  var filter = (document.getElementById('doc-filter').value || '').trim().toLowerCase();
+  var catFilter = document.getElementById('cat-filter').value || 'all';
+  var docs = cachedDocs.filter(function (d) {
+    if (catFilter !== 'all' && (d.category || 'General') !== catFilter) return false;
+    if (!filter) return true;
+    return (d.title + ' ' + (d.tags || '') + ' ' + (d.category || '') + ' ' + d.content + ' ' + (d.url || '')).toLowerCase().indexOf(filter) !== -1;
+  });
+
+  var el = document.getElementById('doc-list');
+  if (!docs.length) {
+    el.innerHTML = '<div class="empty"><div class="empty-ic">📂</div><h3>' +
+      (cachedDocs.length ? 'No matching documents' : 'Your index is empty') + '</h3>' +
+      '<p>' + (cachedDocs.length ? 'Clear the filter to see all indexed documents.' : 'Add URLs, paste text, drag files here, or load the built-in dataset.') + '</p></div>';
+    return;
+  }
+
+  el.innerHTML = docs.map(function (doc, i) {
+    return '<div class="doc" style="animation-delay:' + Math.min(i * 0.02, 0.25) + 's" role="listitem">' +
+      '<div class="doc-ic">' + (doc.url ? '🔗' : '📄') + '</div>' +
+      '<div class="doc-info">' +
+        '<div class="doc-title">' + escHtml(doc.title) + '</div>' +
+        '<div class="doc-meta">' +
+          (doc.category ? '<span style="color:var(--acc2);font-weight:600">' + escHtml(doc.category) + '</span>' : '') +
+          '<span>📝 ' + (doc.wordCount || 0).toLocaleString() + ' words</span>' +
+          '<span>🕐 ' + new Date(doc.addedAt).toLocaleDateString() + '</span>' +
+          (doc.url ? '<span>🌐 ' + escHtml(getDomain(doc.url)) + '</span>' : '') +
+        '</div>' +
+        '<div class="doc-prev">' + escHtml(doc.snippet || (doc.content || '').slice(0, 150)) + '</div>' +
+      '</div>' +
+      '<div class="doc-acts">' +
+        '<button class="ib doc-read" data-id="' + doc.id + '" title="Read offline">👁️</button>' +
+        (doc.url ? '<button class="ib doc-open" data-url="' + escHtml(doc.url) + '" title="Open URL">🔗</button>' : '') +
+        '<button class="ib del doc-del" data-id="' + doc.id + '" title="Delete">🗑️</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  var docMap = new Map(docs.map(function (d) { return [d.id, d]; }));
+  el.querySelectorAll('.doc-read').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var d = docMap.get(Number(b.dataset.id));
+      if (d) openReader(d, '');
+    });
+  });
+  el.querySelectorAll('.doc-open').forEach(function (b) {
+    b.addEventListener('click', function () { openUrl(b.dataset.url); });
+  });
+  el.querySelectorAll('.doc-del').forEach(function (b) {
+    b.addEventListener('click', function () { deleteDoc(b.dataset.id); });
+  });
+}
+
+async function deleteDoc(id) {
+  if (!confirm('Remove this document from the offline index?')) return;
+  try {
+    await dbDelete(id);
+    toast('ok', '🗑️', 'Document removed');
+    await refreshIndexPanel();
+  } catch (e) { toast('er', '❌', 'Failed: ' + e.message); }
+}
+
+function getDatasetSource() {
+  return (Array.isArray(window.NEXSEARCH_DATASET) && window.NEXSEARCH_DATASET.length)
+    ? window.NEXSEARCH_DATASET
+    : SAMPLES;
+}
+
+async function seedKnowledgeBase(showProgressUI) {
+  var source = getDatasetSource();
+  var existing = await dbGetAll();
+  var existingUrls = new Set(existing.map(function (d) { return d.url || ''; }).filter(Boolean));
+  var existingTitles = new Set(existing.map(function (d) { return (d.title || '').toLowerCase(); }));
+
+  var toAdd = [];
+  var skipped = 0;
+  if (showProgressUI) setProgress(true, 15, 'Preparing ' + source.length + ' dataset articles…');
+
+  for (var i = 0; i < source.length; i++) {
+    var item = source[i];
+    var dup = (item.url && existingUrls.has(item.url)) || existingTitles.has((item.title || '').toLowerCase());
+    if (dup) { skipped++; continue; }
+    if ((item.content || '').trim().length < 10) continue;
+    toAdd.push(buildDocRecord(item));
+  }
+
+  if (toAdd.length) {
+    if (showProgressUI) setProgress(true, 65, 'Saving ' + toAdd.length + ' articles to IndexedDB…');
+    await dbBulkAdd(toAdd);
+  }
+  lsSet('nexs_dataset_ver', 'v2');
+
+  if (showProgressUI) {
+    setProgress(true, 100, 'Indexed ' + toAdd.length + ' new article(s)!');
+    setTimeout(function () { setProgress(false); }, 800);
+  }
+  return { added: toAdd.length, skipped: skipped, total: source.length };
+}
+
+async function downloadTopicPack(topicsRaw, category) {
+  var topics = String(topicsRaw || '').split(/[\n,]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+  if (!topics.length) throw new Error('Enter at least one topic name.');
+  if (!navigator.onLine) throw new Error('Internet connection is required to download Wikipedia topic packs.');
+
+  var existing = await dbGetAll();
+  var existingUrls = new Set(existing.map(function (d) { return d.url || ''; }).filter(Boolean));
+  var toAdd = [];
+  var failed = 0, skipped = 0;
+
+  setProgress(true, 5, 'Downloading ' + topics.length + ' Wikipedia articles…');
+  for (var i = 0; i < topics.length; i++) {
+    var topic = topics[i];
+    setProgress(true, Math.round(((i + 0.5) / topics.length) * 90), 'Fetching: ' + topic + ' (' + (i + 1) + '/' + topics.length + ')');
+    try {
+      var art = await wikiFullArticle(topic);
+      if (existingUrls.has(art.url)) { skipped++; continue; }
+      existingUrls.add(art.url);
+      art.category = category || 'Wikipedia Pack';
+      art.tags = topic;
+      toAdd.push(buildDocRecord(art));
+    } catch (e) { failed++; }
+  }
+  if (toAdd.length) await dbBulkAdd(toAdd);
+  setProgress(true, 100, 'Saved ' + toAdd.length + ' article(s)!');
+  setTimeout(function () { setProgress(false); }, 900);
+  return { added: toAdd.length, skipped: skipped, failed: failed };
+}
+
+/* ═══════════════════════════════════════════════════
+   IMPORT / EXPORT (JSON, TXT, MD, HTML, CSV)
+═══════════════════════════════════════════════════ */
+async function exportIndex() {
+  var docs = await dbGetAll();
+  var json = JSON.stringify({ version: 2, exportedAt: Date.now(), documents: docs }, null, 2);
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  a.download = 'nexsearch-index-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+  toast('ok', '📤', 'Exported ' + docs.length + ' documents');
+}
+
+async function importFiles(files) {
+  if (!files || !files.length) return;
+  var imported = 0;
+  setProgress(true, 0, 'Importing files…');
+  for (var fIdx = 0; fIdx < files.length; fIdx++) {
+    var file = files[fIdx];
+    var name = file.name || 'Imported File';
+    var ext = name.split('.').pop().toLowerCase();
+    var text = await file.text();
+
+    if (ext === 'json') {
+      var data = JSON.parse(text);
+      var docs = data.documents || data;
+      if (!Array.isArray(docs)) throw new Error('Invalid JSON index format in ' + name);
+      for (var i = 0; i < docs.length; i++) {
+        var d = docs[i];
+        await addToIndex({ title: d.title || name, url: d.url || '', content: d.content || '' }, { dedupe: true });
+        imported++;
+      }
+    } else if (ext === 'html' || ext === 'htm') {
+      var parsed = parseHTML(text, '');
+      await addToIndex({ title: parsed.title || name, url: '', content: parsed.content }, { dedupe: true });
+      imported++;
+    } else {
+      await addToIndex({ title: name.replace(/\.[^.]+$/, ''), url: '', content: text }, { dedupe: true });
+      imported++;
+    }
+    setProgress(true, Math.round(((fIdx + 1) / files.length) * 100), 'Imported ' + name);
+  }
+  setProgress(false);
+  toast('ok', '📥', 'Imported ' + imported + ' document(s)!');
+  await refreshIndexPanel();
+}
+
+/* ═══════════════════════════════════════════════════
+   SETTINGS & SERVICE WORKER STATUS
+═══════════════════════════════════════════════════ */
+function loadSettings() {
+  try {
+    var s = JSON.parse(lsGet('nexs4-settings', '') || lsGet('nexs3-settings', '{}'));
+    Object.assign(settings, s);
+  } catch (e) {}
+  applySettings();
+}
+
+function saveSettings() {
+  lsSet('nexs4-settings', JSON.stringify(settings));
+}
+
+function applySettings() {
+  document.getElementById('set-offline').checked = settings.preferOffline;
+  document.getElementById('set-hn').checked      = settings.includeHN;
+  document.getElementById('set-hl').checked      = settings.highlight;
+  document.getElementById('set-ac').checked      = settings.autocomplete;
+  document.getElementById('set-max').value       = String(settings.maxResults);
+  updateNetStatus();
+}
+
+async function updateCacheStatuses() {
+  var swEl = document.getElementById('sw-status');
+  var storageNote = USE_MEM_DB ? ' · Storage: Local/Memory fallback' : ' · Storage: IndexedDB';
+  if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+    var reg = await navigator.serviceWorker.getRegistration();
+    var hasCache = ('caches' in window) && (await caches.has('nexsearch-shell-v5'));
+    if (reg && reg.active && hasCache) {
+      swEl.textContent = '✅ Active & cached — page reloads offline' + storageNote;
+    } else if (reg) {
+      swEl.textContent = '⏳ Registered — caching shell assets…' + storageNote;
+    } else {
+      swEl.textContent = '⚠️ Not registered' + storageNote;
+    }
+  } else {
+    swEl.textContent = 'Direct file mode (open via server.ps1 for Service Worker)' + storageNote;
+  }
+
+  var wcEl = document.getElementById('wc-status');
+  var n = await wcCount().catch(function () { return 0; });
+  wcEl.textContent = n + ' online search query set(s) cached for offline fallback';
+}
+
+/* ═══════════════════════════════════════════════════
+   MODAL HELPERS
+═══════════════════════════════════════════════════ */
+function openModal(initialTab) {
+  document.getElementById('modal-wrap').classList.add('on');
+  switchModalTab(initialTab || 'url');
+  ['in-url', 'in-url-t', 'in-txt-t', 'in-txt-u', 'in-txt-b', 'in-pack-topics'].forEach(function (id) {
+    document.getElementById(id).value = '';
+  });
+  setTimeout(function () {
+    var focusEl = initialTab === 'pack' ? 'in-pack-topics' : initialTab === 'txt' ? 'in-txt-t' : 'in-url';
+    document.getElementById(focusEl).focus();
+  }, 120);
+}
+
+function closeModal() { document.getElementById('modal-wrap').classList.remove('on'); }
+
+function switchModalTab(tab) {
+  document.querySelectorAll('.mtab').forEach(function (b) { b.classList.toggle('on', b.dataset.mt === tab); });
+  document.getElementById('mf-url').className  = 'mform' + (tab === 'url'  ? ' on' : '');
+  document.getElementById('mf-txt').className  = 'mform' + (tab === 'txt'  ? ' on' : '');
+  document.getElementById('mf-pack').className = 'mform' + (tab === 'pack' ? ' on' : '');
+}
+
+/* ═══════════════════════════════════════════════════
+   BOOT
+═══════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', function () {
+  // Register Service Worker for true offline PWA support
+  if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+    navigator.serviceWorker.register('./sw.js').then(function (reg) {
+      reg.update().catch(function () {});
+    }).catch(function (err) {
+      console.warn('[SW] Registration skipped:', err);
+    });
+  }
+
+  loadSettings();
+
+  // Header status toggle (quick offline testing!)
+  document.getElementById('net').addEventListener('click', function () {
+    if (!navigator.onLine) {
+      toast('inf', '📴', 'Device is currently offline — using local index & cache');
+      return;
+    }
+    settings.preferOffline = !settings.preferOffline;
+    saveSettings();
+    applySettings();
+    toast('inf', settings.preferOffline ? '📴' : '🌐',
+      settings.preferOffline ? 'Switched to Offline Mode (local index + cache)' : 'Switched to Online Mode');
+  });
+
+  // Search events
+  document.getElementById('sbtn').addEventListener('click', function () {
+    doSearch(document.getElementById('q').value);
+  });
+
+  var qInput = document.getElementById('q');
+  qInput.addEventListener('keydown', function (e) {
+    var rows = document.querySelectorAll('#ac .ac-row');
+    if (e.key === 'ArrowDown' && rows.length) {
+      e.preventDefault();
+      acSelected = (acSelected + 1) % rows.length;
+      rows.forEach(function (r, idx) { r.classList.toggle('sel', idx === acSelected); });
+    } else if (e.key === 'ArrowUp' && rows.length) {
+      e.preventDefault();
+      acSelected = (acSelected - 1 + rows.length) % rows.length;
+      rows.forEach(function (r, idx) { r.classList.toggle('sel', idx === acSelected); });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (acSelected >= 0 && rows[acSelected]) doSearch(rows[acSelected].dataset.v);
+      else doSearch(this.value);
+    } else if (e.key === 'Escape') {
+      this.value = ''; hideAC(); showHero();
+    }
+  });
+  qInput.addEventListener('input', function () {
+    triggerAC(this.value);
+    if (!this.value.trim()) showHero();
+  });
+  qInput.addEventListener('blur', function () { setTimeout(hideAC, 180); });
+
+  // Tabs & Filters
+  document.querySelectorAll('.tab').forEach(function (btn) {
+    btn.addEventListener('click', function () { switchTab(btn.dataset.tab); });
+  });
+  document.querySelectorAll('.fbtn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.fbtn').forEach(function (b) { b.classList.remove('on'); });
+      btn.classList.add('on');
+      currentFilter = btn.dataset.f;
+      renderResults();
+    });
+  });
+
+  // Hero suggestions & Logo
+  document.querySelectorAll('.sug').forEach(function (s) {
+    s.addEventListener('click', function () { doSearch(s.dataset.q); });
+  });
+  document.getElementById('logo-btn').addEventListener('click', function () {
+    showHero(); switchTab('search');
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', function (e) {
+    if (e.key === '/' && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+      e.preventDefault(); qInput.focus(); qInput.select();
+    } else if (e.key === 'Escape') {
+      closeModal(); closeReader();
+    }
+  });
+
+  // Network listeners
+  window.addEventListener('online',  function () { updateNetStatus(); toast('ok', '🌐', 'Back online — live web search restored'); });
+  window.addEventListener('offline', function () { updateNetStatus(); toast('inf', '📴', 'Offline — seamlessly using local index & cache'); });
+
+  // Modals
+  document.getElementById('add-btn').addEventListener('click', function () { openModal('url'); });
+  document.getElementById('pack-btn').addEventListener('click', function () { openModal('pack'); });
+  document.getElementById('modal-cls').addEventListener('click', closeModal);
+  document.getElementById('url-cancel').addEventListener('click', closeModal);
+  document.getElementById('txt-cancel').addEventListener('click', closeModal);
+  document.getElementById('pack-cancel').addEventListener('click', closeModal);
+  document.getElementById('modal-wrap').addEventListener('click', function (e) {
+    if (e.target === this) closeModal();
+  });
+  document.getElementById('reader-cls').addEventListener('click', closeReader);
+  document.getElementById('reader-wrap').addEventListener('click', function (e) {
+    if (e.target === this) closeReader();
+  });
+  document.querySelectorAll('.mtab').forEach(function (b) {
+    b.addEventListener('click', function () { switchModalTab(b.dataset.mt); });
+  });
+
+  // Topic Pack presets & download
+  document.querySelectorAll('.pack-preset').forEach(function (btn) {
+    btn.addEventListener('click', async function () {
+      closeModal();
+      try {
+        var r = await downloadTopicPack(btn.dataset.topics, btn.dataset.cat);
+        lsDel('nexs_user_cleared');
+        toast('ok', '🌐', 'Downloaded ' + r.added + ' article(s)' + (r.skipped ? ' (' + r.skipped + ' already indexed)' : '') + '!');
+        await refreshIndexPanel();
+      } catch (e) {
+        setProgress(false);
+        toast('er', '❌', e.message || 'Topic pack failed');
+      }
+    });
+  });
+
+  document.getElementById('pack-add').addEventListener('click', async function () {
+    var topics = document.getElementById('in-pack-topics').value.trim();
+    if (!topics) { toast('er', '❌', 'Please enter comma-separated Wikipedia topics'); return; }
+    this.disabled = true; this.textContent = '⏳ Downloading…';
+    closeModal();
+    try {
+      var r = await downloadTopicPack(topics, 'Custom Pack');
+      lsDel('nexs_user_cleared');
+      toast('ok', '🌐', 'Downloaded ' + r.added + ' article(s)' + (r.failed ? ' (' + r.failed + ' not found)' : '') + '!');
+      await refreshIndexPanel();
+    } catch (e) {
+      setProgress(false);
+      toast('er', '❌', e.message || 'Topic pack failed');
+    } finally {
+      this.disabled = false; this.textContent = '⬇️ Download & Index';
+    }
+  });
+
+  // Add from URL
+  document.getElementById('url-add').addEventListener('click', async function () {
+    var url = document.getElementById('in-url').value.trim();
+    if (!url) { toast('er', '❌', 'Please enter a URL'); return; }
+    this.disabled = true; this.textContent = '⏳ Fetching…';
+    try {
+      var doc = await fetchUrl(url);
+      var ct = document.getElementById('in-url-t').value.trim();
+      if (ct) doc.title = ct;
+      await addToIndex(doc);
+      lsDel('nexs_user_cleared');
+      toast('ok', '✅', '"' + doc.title.slice(0, 48) + '" indexed!');
+      closeModal();
+      await refreshIndexPanel();
+    } catch (e) {
+      toast('er', '❌', e.message || 'Failed to add URL');
+    } finally {
+      this.disabled = false; this.textContent = '➕ Add to Index';
+    }
+  });
+
+  // Add from Text
+  document.getElementById('txt-add').addEventListener('click', async function () {
+    var title = document.getElementById('in-txt-t').value.trim() || 'Untitled';
+    var url = document.getElementById('in-txt-u').value.trim();
+    var content = document.getElementById('in-txt-b').value.trim();
+    if (!content) { toast('er', '❌', 'Please paste some content'); return; }
+    this.disabled = true; this.textContent = '⏳ Indexing…';
+    try {
+      await addToIndex({ title: title, url: url, content: content });
+      lsDel('nexs_user_cleared');
+      toast('ok', '✅', '"' + title.slice(0, 48) + '" indexed!');
+      closeModal();
+      await refreshIndexPanel();
+    } catch (e) {
+      toast('er', '❌', e.message || 'Failed to index');
+    } finally {
+      this.disabled = false; this.textContent = '➕ Add to Index';
+    }
+  });
+
+  // Index toolbar & drag-drop
+  document.getElementById('doc-filter').addEventListener('input', renderDocList);
+  document.getElementById('cat-filter').addEventListener('change', renderDocList);
+  document.getElementById('samples-btn').addEventListener('click', async function () {
+    this.disabled = true; this.textContent = '⏳ Indexing…';
+    try {
+      var res = await seedKnowledgeBase(true);
+      lsDel('nexs_user_cleared');
+      toast('ok', '🎉', res.added ? ('Indexed ' + res.added + ' new dataset articles!') : 'All ' + res.total + ' dataset articles already indexed!');
+      await refreshIndexPanel();
+    } catch (e) {
+      setProgress(false);
+      toast('er', '❌', 'Failed: ' + e.message);
+    } finally {
+      this.disabled = false; this.textContent = '📦 Load Full Dataset';
+    }
+  });
+
+  document.getElementById('export-btn').addEventListener('click', function () {
+    exportIndex().catch(function (e) { toast('er', '❌', 'Export failed: ' + e.message); });
+  });
+  document.getElementById('import-btn').addEventListener('click', function () {
+    document.getElementById('imp-file').click();
+  });
+  document.getElementById('imp-file').addEventListener('change', async function () {
+    try { await importFiles(this.files); }
+    catch (e) { setProgress(false); toast('er', '❌', 'Import failed: ' + e.message); }
+    this.value = '';
+  });
+
+  var dz = document.getElementById('drop-zone');
+  dz.addEventListener('dragover', function (e) { e.preventDefault(); dz.classList.add('drag'); });
+  dz.addEventListener('dragleave', function () { dz.classList.remove('drag'); });
+  dz.addEventListener('drop', async function (e) {
+    e.preventDefault(); dz.classList.remove('drag');
+    try { await importFiles(e.dataTransfer.files); }
+    catch (err) { setProgress(false); toast('er', '❌', 'Drop import failed: ' + err.message); }
+  });
+
+  document.getElementById('clear-btn').addEventListener('click', async function () {
+    if (!confirm('Clear your entire offline document index?')) return;
+    await dbClear();
+    lsSet('nexs_user_cleared', '1');
+    toast('inf', '🗑️', 'Offline index cleared');
+    await refreshIndexPanel();
+  });
+
+  // Settings
+  document.getElementById('set-offline').addEventListener('change', function () {
+    settings.preferOffline = this.checked; saveSettings(); updateNetStatus();
+    toast('inf', this.checked ? '📴' : '🌐', this.checked ? 'Prefer Offline enabled' : 'Online mode enabled');
+  });
+  document.getElementById('set-hn').addEventListener('change', function () {
+    settings.includeHN = this.checked; saveSettings();
+  });
+  document.getElementById('set-hl').addEventListener('change', function () {
+    settings.highlight = this.checked; saveSettings();
+  });
+  document.getElementById('set-ac').addEventListener('change', function () {
+    settings.autocomplete = this.checked; saveSettings();
+  });
+  document.getElementById('set-max').addEventListener('change', function () {
+    settings.maxResults = parseInt(this.value, 10); saveSettings();
+  });
+
+  document.getElementById('sw-recache').addEventListener('click', async function () {
+    if (!('serviceWorker' in navigator) || window.location.protocol === 'file:') {
+      return toast('er', '⚠️', 'Service Worker requires serving over http://localhost (run server.ps1)');
+    }
+    try {
+      var cache = await caches.open('nexsearch-shell-v5');
+      await cache.addAll(['./', './index.html', './manifest.json', './data/offline-dataset.js', './icons/icon-192.png', './icons/icon-512.png']);
+      toast('ok', '✅', 'App shell + offline dataset cached!');
+      await updateCacheStatuses();
+    } catch (e) { toast('er', '❌', 'Cache update failed: ' + e.message); }
+  });
+
+  document.getElementById('clear-webcache').addEventListener('click', async function () {
+    await wcClear();
+    toast('inf', '🗑️', 'Web search cache cleared');
+    await updateCacheStatuses();
+  });
+
+  // Initialize storage & auto-seed/upgrade full offline dataset asynchronously (never blocks UI!)
+  (async function initStorage() {
+    try {
+      await openDB();
+      var cnt = await dbCount();
+      var cleared = lsGet('nexs_user_cleared', '') === '1';
+      var ver = lsGet('nexs_dataset_ver', '');
+      if (!cleared && (cnt === 0 || ver !== 'v2')) {
+        await seedKnowledgeBase(false);
+      }
+      await updateStatsBadge();
+      if (document.getElementById('p-index').classList.contains('on')) await refreshIndexPanel();
+    } catch (e) {
+      toast('er', '⚠️', 'Offline DB error: ' + e.message, 6000);
+    }
+  })();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>NexSearch — Clearing Cache...</title>
+<style>
+  body { background:#08080f; color:#eeeeff; font-family:system-ui,sans-serif; display:flex; align-items:center; justify-content:center; min-height:100vh; margin:0; }
+  .box { text-align:center; max-width:400px; padding:40px; }
+  .icon { font-size:3rem; margin-bottom:16px; animation:spin 1s linear infinite; display:inline-block; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  h1 { font-size:1.4rem; margin-bottom:8px; }
+  p { color:#9898bb; font-size:.9rem; margin-bottom:20px; }
+  .steps { text-align:left; background:#12121e; border-radius:10px; padding:16px 20px; margin-bottom:20px; }
+  .step { font-size:.85rem; color:#9898bb; padding:4px 0; }
+  .step.done { color:#00e5b0; }
+  .step.doing { color:#a89cff; }
+  #status { font-size:.9rem; color:#a89cff; margin-top:16px; }
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="icon">⚡</div>
+  <h1>Clearing NexSearch Cache</h1>
+  <p>Removing old Service Workers and cached files…</p>
+  <div class="steps">
+    <div class="step doing" id="s1">⏳ Unregistering Service Workers...</div>
+    <div class="step" id="s2">⬜ Clearing all caches...</div>
+    <div class="step" id="s3">⬜ Redirecting to fresh app...</div>
+  </div>
+  <div id="status">Working...</div>
+</div>
+
+<script>
+(async function() {
+  var s1 = document.getElementById('s1');
+  var s2 = document.getElementById('s2');
+  var s3 = document.getElementById('s3');
+  var status = document.getElementById('status');
+
+  // Step 1: Unregister all Service Workers
+  try {
+    if ('serviceWorker' in navigator) {
+      var regs = await navigator.serviceWorker.getRegistrations();
+      for (var r of regs) {
+        await r.unregister();
+      }
+      s1.textContent = '✅ Service Workers unregistered (' + regs.length + ' removed)';
+    } else {
+      s1.textContent = '✅ No Service Worker support (nothing to unregister)';
+    }
+    s1.className = 'step done';
+  } catch(e) {
+    s1.textContent = '⚠️ SW unregister: ' + e.message;
+    s1.className = 'step done';
+  }
+
+  // Step 2: Clear ALL caches
+  s2.className = 'step doing';
+  s2.textContent = '⏳ Clearing all caches...';
+  try {
+    if ('caches' in window) {
+      var keys = await caches.keys();
+      for (var k of keys) { await caches.delete(k); }
+      s2.textContent = '✅ Caches cleared (' + keys.length + ' cache(s) deleted)';
+    } else {
+      s2.textContent = '✅ No Cache API (nothing to clear)';
+    }
+    s2.className = 'step done';
+  } catch(e) {
+    s2.textContent = '⚠️ Cache clear: ' + e.message;
+    s2.className = 'step done';
+  }
+
+  // Step 3: Redirect
+  s3.className = 'step doing';
+  s3.textContent = '⏳ Redirecting in 2 seconds...';
+  status.textContent = '✅ Done! Redirecting to fresh app...';
+
+  await new Promise(function(r){ setTimeout(r, 2000); });
+
+  s3.textContent = '✅ Redirecting now!';
+  s3.className = 'step done';
+
+  // Hard redirect — no-cache headers
+  window.location.replace('./index.html?nocache=' + Date.now());
+})();
+</script>
+</body>
+</html>

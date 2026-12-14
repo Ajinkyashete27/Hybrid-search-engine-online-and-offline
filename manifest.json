@@ -1,0 +1,24 @@
+{
+  "name": "NexSearch — Online & Offline Search",
+  "short_name": "NexSearch",
+  "description": "Smart search engine working online with live web results and offline with a personal TF-IDF document index.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a0a12",
+  "theme_color": "#7c6eff",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
